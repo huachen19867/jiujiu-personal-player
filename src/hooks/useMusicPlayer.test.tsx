@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NativeAudioPlayerEventPayload } from '../lib/nativeBridge';
 import type { Song } from '../types/music';
 import { useMusicPlayer } from './useMusicPlayer';
 
@@ -277,7 +278,7 @@ describe('useMusicPlayer', () => {
     expect(result.current.isPlaying).toBe(true);
   });
 
-  it('resyncs UI state when native audio is still playing after the app resumes', async () => {
+  it('hydrates native playback before loading the saved song after the app resumes', async () => {
     const nativePlayer = {
       load: vi.fn().mockResolvedValue({ duration: 199 }),
       play: vi.fn().mockResolvedValue({}),
@@ -303,9 +304,34 @@ describe('useMusicPlayer', () => {
         },
       },
     });
+    localStorage.setItem(
+      'jiujiu-personal-player-library-v1',
+      JSON.stringify({
+        playlists: [
+          {
+            id: 'playlist-1',
+            name: 'Playlist One',
+            songs: [
+              {
+                id: 'native-one',
+                name: 'Native One',
+                type: 'audio/mpeg',
+                size: 1024,
+                source: 'android-native',
+                nativeUri: 'content://media/audio/native-one',
+              },
+            ],
+          },
+        ],
+        activePlaylistId: 'playlist-1',
+        currentSongId: 'native-one',
+        selectedPlaybackPlaylistIds: ['playlist-1'],
+        playbackMode: 'sequence',
+        volume: 0.85,
+      }),
+    );
     const { result } = renderHook(() => useMusicPlayer());
 
-    act(() => result.current.addSongs([makeNativeSong('native-one', 'Native One')]));
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -316,21 +342,22 @@ describe('useMusicPlayer', () => {
     expect(result.current.currentTime).toBe(37);
     expect(result.current.duration).toBe(199);
     expect(result.current.isPlaying).toBe(true);
+    expect(nativePlayer.load).not.toHaveBeenCalled();
   });
 
-  it('continues to the next native track when Android playback completes', async () => {
-    let endedListener: (() => void) | null = null;
+  it('delegates native next-track navigation to the playback service', async () => {
+    const nativeListeners = new Map<string, (event?: NativeAudioPlayerEventPayload) => void>();
     const nativePlayer = {
       load: vi.fn().mockResolvedValue({ duration: 199 }),
       play: vi.fn().mockResolvedValue({}),
       pause: vi.fn().mockResolvedValue({}),
+      next: vi.fn().mockResolvedValue({}),
+      previous: vi.fn().mockResolvedValue({}),
       seek: vi.fn().mockResolvedValue({}),
       setVolume: vi.fn().mockResolvedValue({}),
       getState: vi.fn().mockResolvedValue({ currentTime: 0, duration: 199, isPlaying: true, ended: false }),
-      addListener: vi.fn((eventName: string, listener: () => void) => {
-        if (eventName === 'ended') {
-          endedListener = listener;
-        }
+      addListener: vi.fn((eventName: string, listener: (event?: NativeAudioPlayerEventPayload) => void) => {
+        nativeListeners.set(eventName, listener);
         return Promise.resolve({ remove: vi.fn() });
       }),
     };
@@ -375,21 +402,99 @@ describe('useMusicPlayer', () => {
     nativePlayer.play.mockClear();
 
     await act(async () => {
-      endedListener?.();
-      await Promise.resolve();
+      result.current.next();
       await Promise.resolve();
     });
 
-    expect(result.current.currentSong?.id).toBe('native-two');
-    expect(result.current.isPlaying).toBe(true);
-    expect(nativePlayer.load).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        uri: 'content://media/audio/2',
-        volume: 0.85,
-        title: 'Native Two',
+    expect(nativePlayer.next).toHaveBeenCalledTimes(1);
+    expect(result.current.currentSong?.id).toBe('native-one');
+    expect(nativePlayer.load).not.toHaveBeenCalled();
+
+    act(() =>
+      nativeListeners.get('trackChanged')?.({
+        songId: 'native-two',
+        playlistId: 'playlist-1',
+        songIndex: 1,
+        currentTime: 0,
+        duration: 201,
+        isPlaying: true,
       }),
     );
-    expect(nativePlayer.play).toHaveBeenCalled();
+    expect(result.current.currentSong?.id).toBe('native-two');
+    expect(result.current.isPlaying).toBe(true);
+  });
+
+  it('uses native progress events instead of polling the playback service', async () => {
+    vi.useFakeTimers();
+    const nativeListeners = new Map<string, (event?: NativeAudioPlayerEventPayload) => void>();
+    const nativePlayer = {
+      load: vi.fn().mockResolvedValue({ duration: 199 }),
+      play: vi.fn().mockResolvedValue({}),
+      pause: vi.fn().mockResolvedValue({}),
+      seek: vi.fn().mockResolvedValue({}),
+      setVolume: vi.fn().mockResolvedValue({}),
+      getState: vi.fn().mockResolvedValue({ currentTime: 0, duration: 199, isPlaying: false, ended: false }),
+      addListener: vi.fn((eventName: string, listener: (event?: NativeAudioPlayerEventPayload) => void) => {
+        nativeListeners.set(eventName, listener);
+        return Promise.resolve({ remove: vi.fn() });
+      }),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: nativePlayer } },
+    });
+    const { result } = renderHook(() => useMusicPlayer());
+
+    act(() => result.current.addSongs([makeNativeSong('native-one')]));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    nativePlayer.getState.mockClear();
+
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+    });
+    expect(nativePlayer.getState).not.toHaveBeenCalled();
+
+    act(() =>
+      nativeListeners.get('progress')?.({
+        songId: 'native-one',
+        playlistId: 'playlist-1',
+        songIndex: 0,
+        currentTime: 23,
+        duration: 199,
+        isPlaying: true,
+      }),
+    );
+    expect(result.current.currentTime).toBe(23);
+    expect(result.current.isPlaying).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('does not release the native playback service when the React tree unmounts', async () => {
+    const nativePlayer = {
+      load: vi.fn().mockResolvedValue({ duration: 199 }),
+      play: vi.fn().mockResolvedValue({}),
+      pause: vi.fn().mockResolvedValue({}),
+      seek: vi.fn().mockResolvedValue({}),
+      setVolume: vi.fn().mockResolvedValue({}),
+      getState: vi.fn().mockResolvedValue({ currentTime: 0, duration: 0, isPlaying: false, ended: false }),
+      addListener: vi.fn(() => Promise.resolve({ remove: vi.fn() })),
+      release: vi.fn().mockResolvedValue({}),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: nativePlayer } },
+    });
+    const { unmount } = renderHook(() => useMusicPlayer());
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    unmount();
+
+    expect(nativePlayer.release).not.toHaveBeenCalled();
   });
 
   it('syncs the native playback queue when playback range changes', async () => {

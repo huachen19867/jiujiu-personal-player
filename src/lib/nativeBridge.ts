@@ -31,13 +31,15 @@ export interface NativeAudioPlayerState {
   songId?: string;
   playlistId?: string;
   songIndex?: number;
+  title?: string;
+  playlist?: string;
 }
 
 export interface NativePluginListenerHandle {
   remove: () => Promise<void> | void;
 }
 
-export type NativeAudioPlayerEvent = 'ended' | 'next' | 'previous' | 'play' | 'pause' | 'trackChanged';
+export type NativeAudioPlayerEvent = 'ended' | 'play' | 'pause' | 'trackChanged' | 'progress' | 'error';
 
 export interface NativeAudioPlayerEventPayload {
   currentTime?: number;
@@ -46,6 +48,10 @@ export interface NativeAudioPlayerEventPayload {
   songId?: string;
   playlistId?: string;
   songIndex?: number;
+  title?: string;
+  playlist?: string;
+  message?: string;
+  errorCode?: number;
 }
 
 export interface NativeAudioPlayerPlugin {
@@ -63,6 +69,8 @@ export interface NativeAudioPlayerPlugin {
   }) => Promise<{ duration: number }>;
   play: () => Promise<void>;
   pause: () => Promise<void>;
+  next?: () => Promise<void>;
+  previous?: () => Promise<void>;
   seek: (options: { position: number }) => Promise<void>;
   setVolume: (options: { volume: number }) => Promise<void>;
   setQueue?: (options: {
@@ -70,6 +78,7 @@ export interface NativeAudioPlayerPlugin {
     queueIndex: number;
     playbackMode: string;
   }) => Promise<void>;
+  setPlaybackMode?: (options: { playbackMode: string }) => Promise<void>;
   getState: () => Promise<NativeAudioPlayerState>;
   addListener?: (
     eventName: NativeAudioPlayerEvent,

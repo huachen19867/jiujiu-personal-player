@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNativeAudioPlayer } from '../lib/nativeBridge';
-import type { NativeAudioPlayerEventPayload, NativeAudioQueueItem } from '../lib/nativeBridge';
+import type { NativeAudioPlayerEvent, NativeAudioPlayerEventPayload, NativeAudioQueueItem } from '../lib/nativeBridge';
 import { getNextIndex, getPreviousIndex } from '../lib/playbackQueue';
 import {
   AUTO_LOCAL_PLAYLIST_ID,
@@ -56,6 +56,7 @@ export function useMusicPlayer() {
   const [volume, setVolume] = useState(savedState.volume);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(savedState.playbackMode);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [nativeHydrated, setNativeHydrated] = useState(!nativeAudioPlayer);
   const playlistGroupsRef = useRef<PlaylistGroup[]>(restoredLibrary.playlists);
   const currentSongsRef = useRef<Song[]>([]);
   const currentSongRef = useRef<Song | null>(null);
@@ -137,6 +138,10 @@ export function useMusicPlayer() {
   }, [audio, nativeAudioPlayer, volume]);
 
   useEffect(() => {
+    if (nativeAudioPlayer && !nativeHydrated) {
+      return;
+    }
+
     if (!currentSong) {
       audio.pause();
       audio.src = '';
@@ -219,10 +224,10 @@ export function useMusicPlayer() {
           setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
         });
     }
-  }, [audio, currentSong, currentPlaylist?.name, nativeAudioPlayer]);
+  }, [audio, currentSong, currentPlaylist?.name, nativeAudioPlayer, nativeHydrated]);
 
   useEffect(() => {
-    if (!currentSong?.nativeUri || !nativeAudioPlayer?.setQueue) {
+    if (!nativeAudioPlayer?.setQueue || !nativeHydrated) {
       return;
     }
 
@@ -231,7 +236,7 @@ export function useMusicPlayer() {
         playlistGroups,
         selectedPlaybackPlaylistIds,
         currentPlaylist?.id ?? DEFAULT_PLAYLIST_ID,
-        currentSong.id,
+        currentSong?.id ?? '',
         playbackMode,
       ),
     );
@@ -240,6 +245,7 @@ export function useMusicPlayer() {
     currentSong?.id,
     currentSong?.nativeUri,
     nativeAudioPlayer,
+    nativeHydrated,
     playbackMode,
     playlistGroups,
     selectedPlaybackPlaylistIds,
@@ -395,12 +401,20 @@ export function useMusicPlayer() {
   }, []);
 
   const next = useCallback(() => {
+    if (currentSongRef.current?.nativeUri && nativeAudioPlayer?.next) {
+      void nativeAudioPlayer.next();
+      return;
+    }
     moveByDirection(1, isPlaying);
-  }, [isPlaying, moveByDirection]);
+  }, [isPlaying, moveByDirection, nativeAudioPlayer]);
 
   const previous = useCallback(() => {
+    if (currentSongRef.current?.nativeUri && nativeAudioPlayer?.previous) {
+      void nativeAudioPlayer.previous();
+      return;
+    }
     moveByDirection(-1, isPlaying);
-  }, [isPlaying, moveByDirection]);
+  }, [isPlaying, moveByDirection, nativeAudioPlayer]);
 
   useEffect(() => {
     const updateTime = () => setCurrentTime(audio.currentTime);
@@ -457,7 +471,7 @@ export function useMusicPlayer() {
   ]);
 
   useEffect(() => {
-    if (!currentSong?.nativeUri || !nativeAudioPlayer) {
+    if (!nativeAudioPlayer || nativeHydrated) {
       return;
     }
 
@@ -475,23 +489,22 @@ export function useMusicPlayer() {
           setDuration(state.duration);
           setIsPlaying(state.isPlaying);
         }
-        if (state.ended) {
-          advanceAfterTrackEnd();
-        }
       } catch {
         if (!canceled) {
           setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
+        }
+      } finally {
+        if (!canceled) {
+          setNativeHydrated(true);
         }
       }
     };
 
     void syncNativeState();
-    const timer = window.setInterval(syncNativeState, 1000);
     return () => {
       canceled = true;
-      window.clearInterval(timer);
     };
-  }, [advanceAfterTrackEnd, currentSong?.nativeUri, nativeAudioPlayer, syncNativeTrackState]);
+  }, [nativeAudioPlayer, nativeHydrated, syncNativeTrackState]);
 
   useEffect(() => {
     if (!nativeAudioPlayer?.addListener) {
@@ -501,7 +514,7 @@ export function useMusicPlayer() {
     let removed = false;
     const listenerHandles: { remove: () => Promise<void> | void }[] = [];
     const registerListener = (
-      eventName: 'ended' | 'next' | 'previous' | 'play' | 'pause' | 'trackChanged',
+      eventName: NativeAudioPlayerEvent,
       listener: (event?: NativeAudioPlayerEventPayload) => void,
     ) => {
       void Promise.resolve(nativeAudioPlayer.addListener?.(eventName, listener)).then((handle) => {
@@ -516,12 +529,19 @@ export function useMusicPlayer() {
       });
     };
 
-    registerListener('ended', advanceAfterTrackEnd);
-    registerListener('next', () => moveByDirection(1, true));
-    registerListener('previous', () => moveByDirection(-1, true));
+    registerListener('ended', (event) => {
+      syncNativeTrackState(event);
+      setIsPlaying(false);
+    });
     registerListener('play', () => setIsPlaying(true));
     registerListener('pause', () => setIsPlaying(false));
     registerListener('trackChanged', syncNativeTrackState);
+    registerListener('progress', syncNativeTrackState);
+    registerListener('error', (event) => {
+      syncNativeTrackState(event);
+      setIsPlaying(false);
+      setErrorMessage(event?.message || 'Native playback failed.');
+    });
 
     return () => {
       removed = true;
@@ -529,18 +549,17 @@ export function useMusicPlayer() {
         void handle.remove();
       });
     };
-  }, [advanceAfterTrackEnd, moveByDirection, nativeAudioPlayer, syncNativeTrackState]);
+  }, [nativeAudioPlayer, syncNativeTrackState]);
 
   useEffect(() => {
     return () => {
       audio.pause();
-      void nativeAudioPlayer?.release?.();
       playlistGroupsRef.current
         .flatMap((playlist) => playlist.songs)
         .filter((song) => song.source !== 'android-native')
         .forEach((song) => URL.revokeObjectURL(song.url));
     };
-  }, [audio, nativeAudioPlayer]);
+  }, [audio]);
 
   const addSongs = useCallback(
     (incomingSongs: Song[]) => {
