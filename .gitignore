@@ -27,3 +27,6 @@ Thumbs.db
 # Package manager cache
 .npm/
 .pnpm-store/
+
+# Isolated feature workspaces
+.worktrees/
