@@ -75,10 +75,26 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     private ListenableFuture<MediaController> controllerFuture;
     private MediaController controller;
     private boolean listenerAttached;
+    private boolean progressUpdatesEnabled = true;
 
     @Override
     public void load() {
         ensureController();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        progressUpdatesEnabled = true;
+        if (controller != null) {
+            progressHandler.removeCallbacks(progressRunnable);
+            progressHandler.post(progressRunnable);
+        }
+    }
+
+    @Override
+    protected void handleOnPause() {
+        progressUpdatesEnabled = false;
+        progressHandler.removeCallbacks(progressRunnable);
     }
 
     @PluginMethod
@@ -227,12 +243,13 @@ public final class NativeAudioPlayerPlugin extends Plugin {
             getContext(),
             new ComponentName(getContext(), PlaybackService.class)
         );
-        controllerFuture = new MediaController.Builder(getContext(), token).buildAsync();
-        controllerFuture.addListener(
+        ListenableFuture<MediaController> future = new MediaController.Builder(getContext(), token).buildAsync();
+        controllerFuture = future;
+        future.addListener(
             () -> {
                 try {
-                    attachController(controllerFuture.get());
-                } catch (ExecutionException | InterruptedException error) {
+                    attachController(future.get());
+                } catch (ExecutionException | InterruptedException | RuntimeException error) {
                     if (error instanceof InterruptedException) {
                         Thread.currentThread().interrupt();
                     }
@@ -276,7 +293,9 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         controller.addListener(playerListener);
         listenerAttached = true;
         progressHandler.removeCallbacks(progressRunnable);
-        progressHandler.post(progressRunnable);
+        if (progressUpdatesEnabled) {
+            progressHandler.post(progressRunnable);
+        }
     }
 
     private void disconnectController() {

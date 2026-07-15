@@ -68,6 +68,7 @@ export function useMusicPlayer() {
   const playlistChangedInSessionRef = useRef(false);
   const playSelectedSongRef = useRef(false);
   const shuffledPlaybackQueueRef = useRef<PlaybackQueueEntry[] | null>(null);
+  const nativePlaybackQueueRef = useRef<PlaybackQueueEntry[]>([]);
   const nativeLoadedSongIdRef = useRef<string | null>(null);
 
   const activePlaylist = useMemo(
@@ -93,6 +94,21 @@ export function useMusicPlayer() {
   useEffect(() => {
     playlistGroupsRef.current = playlistGroups;
   }, [playlistGroups]);
+
+  useEffect(() => {
+    if (playbackMode !== 'shuffle') {
+      nativePlaybackQueueRef.current = playbackQueue;
+      return;
+    }
+
+    if (!shuffledPlaybackQueueRef.current || !hasSameQueueSongs(shuffledPlaybackQueueRef.current, playbackQueue)) {
+      shuffledPlaybackQueueRef.current = createShuffledPlaybackQueue(
+        playbackQueue,
+        isPlaying ? currentSong?.id : null,
+      );
+    }
+    nativePlaybackQueueRef.current = shuffledPlaybackQueueRef.current;
+  }, [currentSong?.id, isPlaying, playbackMode, playbackQueue]);
 
   useEffect(() => {
     currentSongsRef.current = currentSongs;
@@ -174,6 +190,7 @@ export function useMusicPlayer() {
         currentPlaylistIdRef.current,
         currentSong.id,
         playbackModeRef.current,
+        nativePlaybackQueueRef.current,
       );
 
       void nativeAudioPlayer
@@ -238,6 +255,7 @@ export function useMusicPlayer() {
         currentPlaylist?.id ?? DEFAULT_PLAYLIST_ID,
         currentSong?.id ?? '',
         playbackMode,
+        nativePlaybackQueueRef.current,
       ),
     );
   }, [
@@ -1031,12 +1049,13 @@ function createNativePlaybackQueueOptions(
   fallbackPlaylistId: string,
   currentSongId: string,
   playbackMode: PlaybackMode,
+  queueEntries?: PlaybackQueueEntry[],
 ): {
   queue: NativeAudioQueueItem[];
   queueIndex: number;
   playbackMode: PlaybackMode;
 } {
-  const queue = createPlaybackQueue(playlists, selectedPlaylistIds, fallbackPlaylistId).flatMap((entry) => {
+  const queue = (queueEntries ?? createPlaybackQueue(playlists, selectedPlaylistIds, fallbackPlaylistId)).flatMap((entry) => {
     if (!entry.song.nativeUri) {
       return [];
     }
@@ -1058,6 +1077,6 @@ function createNativePlaybackQueueOptions(
   return {
     queue,
     queueIndex: queue.findIndex((entry) => entry.songId === currentSongId),
-    playbackMode,
+    playbackMode: playbackMode === 'shuffle' ? 'repeat-all' : playbackMode,
   };
 }

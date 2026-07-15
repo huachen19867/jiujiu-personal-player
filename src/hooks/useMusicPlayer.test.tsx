@@ -670,6 +670,58 @@ describe('useMusicPlayer', () => {
     random.mockRestore();
   });
 
+  it('sends a newly shuffled native queue to the playback service', async () => {
+    const nativePlayer = {
+      load: vi.fn().mockResolvedValue({ duration: 199 }),
+      play: vi.fn().mockResolvedValue({}),
+      pause: vi.fn().mockResolvedValue({}),
+      seek: vi.fn().mockResolvedValue({}),
+      setVolume: vi.fn().mockResolvedValue({}),
+      setQueue: vi.fn().mockResolvedValue({}),
+      getState: vi.fn().mockResolvedValue({ currentTime: 0, duration: 0, isPlaying: false, ended: false }),
+      addListener: vi.fn(() => Promise.resolve({ remove: vi.fn() })),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: nativePlayer } },
+    });
+    const random = vi.spyOn(Math, 'random');
+    random.mockReturnValueOnce(0.9).mockReturnValueOnce(0.2);
+    const { result } = renderHook(() => useMusicPlayer());
+
+    act(() =>
+      result.current.addSongs([
+        makeNativeSong('one'),
+        makeNativeSong('two'),
+        makeNativeSong('three'),
+      ]),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    nativePlayer.setQueue.mockClear();
+
+    act(() => result.current.setPlaybackMode('repeat-one'));
+    act(() => result.current.cycleMode());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const latestQueueOptions = nativePlayer.setQueue.mock.lastCall?.[0];
+    expect(latestQueueOptions?.playbackMode).toBe('repeat-all');
+    expect(latestQueueOptions?.queue.map((item: { songId: string }) => item.songId)).not.toEqual([
+      'one',
+      'two',
+      'three',
+    ]);
+    expect(new Set(latestQueueOptions?.queue.map((item: { songId: string }) => item.songId))).toEqual(
+      new Set(['one', 'two', 'three']),
+    );
+    random.mockRestore();
+  });
+
   it('continues into another selected playlist after the current playlist is unchecked', async () => {
     const { result } = renderHook(() => useMusicPlayer());
 
