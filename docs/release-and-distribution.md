@@ -2,14 +2,14 @@
 
 ## 当前架构
 
-`99新自用唱机` 目前是一个前端播放器加 Android 原生壳：
+`99新自用唱机` 目前是一个 React 界面加 Android 原生播放核心的本地应用：
 
 - 主体代码在 `src/`，使用 Vite + React + TypeScript。
 - Android 安装包由 Capacitor 负责封装，原生工程在 `android/`。
 - 没有独立后端服务，歌曲文件也不会上传到服务器。
-- 播放器状态只存在本机：网页端是浏览器本地存储，Android 端是 WebView 内的本地存储。
+- 歌单和偏好只存在本机；Android 播放器、队列和媒体会话由原生 `MediaSessionService` 持有。
 
-所以它不是传统意义上的“前后端分离应用”，而是“纯前端应用 + 原生 App 外壳”。现在改播放器功能时，主要改前端代码；再运行构建命令，把网页产物同步进 Android 工程。
+所以它不是传统意义上的“前后端分离应用”，也不再只是网页套壳，而是“React 产品界面 + Android Media3 播放服务”。界面和歌单交互主要在前端，后台播放、锁屏控制、音频焦点和原生队列在 `android/`；修改后统一运行构建命令打包。
 
 ## 更新方式
 
@@ -25,7 +25,7 @@ cn.jiujiu.personalplayer
 
 ```text
 C:\AI\Android\jiujiu-personal-player-debug.apk
-C:\AI\Android\jiujiu-personal-player-v1.0.9-debug.apk
+C:\AI\Android\jiujiu-personal-player-v1.0.24-debug.apk
 ```
 
 本地生成命令：
@@ -83,3 +83,5 @@ Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增
 `1.0.1` 开始，Android App 内由原生 `MediaPlayer` 播放通过原生选择器导入的 `content://` 音频，离开当前界面后不再依赖 WebView 的 `<audio>`。这能解决“切到后台立刻停”的主要问题。
 
 `1.0.7` 开始补入基础 `MediaSession` 和媒体通知：播放时会在通知栏/锁屏显示曲名、当前歌单以及上一首/播放暂停/下一首控制。`1.0.8` 起，前端会把播放范围内的 `content://` 队列同步给原生播放器，原生层播完当前曲目或响应锁屏下一首时，可直接加载下一首并继续播放，不再完全依赖后台中的 WebView 事件。`1.0.9` 增加 `mediaPlayback` 前台服务，播放中会把进程提升到 Android 前台媒体播放链路，减少锁屏或切后台一段时间后被系统暂停/回收的概率。如果用户从任务列表划掉应用、系统强杀进程，或厂商省电策略强限制后台活动，音乐仍可能停止；这类情况需要后续继续补电池优化提示和更完整的发布级后台策略。
+
+`1.0.24` 将旧的 `MediaPlayer + 通知空壳服务` 改为 Media3 `ExoPlayer + MediaSessionService`：播放器和队列真正由服务持有，Capacitor 插件只作为控制器连接。React 页面销毁或 WebView 挂起不会再释放播放器；原生自动切歌、锁屏下一首和应用内下一首使用同一队列，恢复应用时先读取服务状态，避免界面状态覆盖后台正在播放的曲目。

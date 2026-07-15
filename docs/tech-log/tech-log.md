@@ -455,3 +455,15 @@ Android 侧在 `LocalMusicPickerPlugin` 增加 `ACTION_OPEN_DOCUMENT_TREE`，拿
 Android 侧把文件夹扫描从回调线程挪到 `ExecutorService` 单线程后台任务里，回调只负责拿到 tree URI、持久化读权限并投递扫描任务。`handleOnDestroy()` 会关闭 executor，跟 Capacitor 内置 HTTP 插件的线程池生命周期保持一致。这样目录递归扫描阶段不再阻塞主界面；仍需注意，扫描结束后一次性把大量歌曲对象传回 WebView 时仍可能有轻微停顿，后续如果真机仍卡，应继续做分批回传/分批入库。
 
 验证结果：文件夹导入测试先红后绿；`npm test -- --run src/App.test.tsx -t "Android folder"` 通过；`npm test -- --run src/App.test.tsx` 22 条通过；`npm test -- --run` 6 个测试文件、59 条用例通过；`npm run check:encoding` 通过，扫描 63 个文本文件；`npm run build` 通过；`npm run android:apk` 成功产出 APK。发布版本递增到 `versionCode=24`、`versionName=1.0.23`，外发包路径为 `C:\AI\Android\jiujiu-personal-player-v1.0.23-debug.apk`。APK 复查结果：`apksigner verify --verbose` 通过，v2 签名为 `true`；`aapt dump badging` 显示包名 `cn.jiujiu.personalplayer`、应用名 `99新自用唱机`、`versionCode=24`、`versionName=1.0.23`、`minSdkVersion=24`、`targetSdkVersion=36`；`zipalign -c -p 4` 通过。本次 APK SHA256 为 `5EE43DA30A200DF5C1A15B621CE18C237C3F803D67B3B922661B3D31B928A7FA`。
+
+# 2026-07-15 技术日志
+
+## v1.0.24：Media3 原生后台播放核心
+
+本轮处理后台播放、锁屏切歌与应用界面状态长期互相打架的结构性问题。旧实现由 Capacitor 插件持有 `MediaPlayer`，另起一个只显示通知的前台服务；React 卸载和插件销毁都会释放播放器，而原生层与 React 又各自维护一套队列、随机和自动切歌逻辑。结果是 WebView 退到后台后可能停播、锁屏下一首与实际曲目不一致、恢复应用时页面状态覆盖后台状态。修复后改用 Media3 `ExoPlayer + MediaSessionService`：`PlaybackService` 独占播放器、媒体会话、音频焦点、耳机拔出处理和队列；`NativeAudioPlayerPlugin` 只通过 `MediaController` 下发命令与回传状态，不再创建、释放或停止播放器服务。
+
+前端同步收敛为单一真相源。Android 原生歌曲的上一首/下一首直接交给服务；服务负责自动续播与播放模式，React 不再收到 `ended` 后自行切第二遍。应用恢复时先调用 `getState()` 水合正在播放的曲目，再决定是否加载本地保存的选中项；进度改由原生 `progress` 事件推送，删除每秒 `getState()` 轮询，并在 App 退到后台时停止进度事件定时器；React 树卸载时只移除监听，不调用原生 `release()`。乱序模式改为前端每次进入时显式生成一份新顺序，再作为 `repeat-all` 队列交给 Media3，避免复用原生旧 shuffle order。新增回归测试覆盖“恢复不重载歌曲”“原生下一首由服务处理”“不轮询”“卸载不停止服务”“每次进入乱序重排原生队列”，Web 测试由 59 条增至 62 条。
+
+Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经编译，但 Gradle 8.14.3 写入 worker classpath 响应文件时把 `C:\AI\设计\自用99新唱机` 编成乱码，最终报 `ClassNotFoundException`。业务代码无关，解决方法是把隔离 worktree 放到纯英文路径 `C:\AI\worktrees\jiujiu-native-playback-core`；同一测试随即通过。以后在中文主仓库下做 Android JVM 单测，应继续使用英文 worktree，APK 构建本身不受该问题影响。
+
+验证结果：`npm run check:encoding` 通过，扫描 67 个文本文件；`npm test -- --run` 6 个测试文件、62 条用例通过；`npm run build` 通过；`npm audit --audit-level=moderate` 为 0 vulnerabilities；Gradle `testDebugUnitTest` 和 `assembleDebug` 通过。发布版本递增到 `versionCode=25`、`versionName=1.0.24`，外发包为 `C:\AI\Android\jiujiu-personal-player-v1.0.24-debug.apk`；APK v2 签名、`zipalign`、包名、版本和 `FOREGROUND_SERVICE_MEDIA_PLAYBACK` 权限检查通过，SHA256 为 `BF40D9D51E62557EF9EA7A450F95E5DF1D1FEDFE816C33C4BADFAF9381987E1D`。本机没有连接 Android 设备，因此“锁屏后连续播完多首、通知栏控制与界面一致”仍需在真机安装此包后验收。
