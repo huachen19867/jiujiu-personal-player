@@ -178,7 +178,7 @@ Run the same TypeScript and JVM targets. Expected: explicit APE messaging and fa
 
 ### Task 5: Package, verify and document v1.0.25
 
-**Status:** In progress; commit follows final audit and release checks.
+**Status:** Complete. Source committed and pushed as `87093a3`; GitHub Release `v1.0.25` contains the verified debug APK.
 
 **Files:**
 - Modify: `android/app/build.gradle`
@@ -198,7 +198,7 @@ Run `npm run check:encoding`, `npm test -- --run`, `npm run build`, `npm audit -
 
 Append a dated technical-log entry with the exact APK path, SHA-256, FFmpegKit LGPL v3 boundary, package-size change, and the remaining real-device checks: APE playback, video mixing, and lock-screen continuity.
 
-- [ ] **Step 4: Commit the verified implementation**
+- [x] **Step 4: Commit and publish the verified implementation**
 
 ```bash
 git add android src package.json README.md docs

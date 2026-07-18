@@ -68,6 +68,8 @@ npm run android:apk
 - `C:\AI\Android\jiujiu-personal-player-debug.apk`
 - `C:\AI\Android\jiujiu-personal-player-v1.0.25-debug.apk`
 
+最新测试包也可从 [GitHub Release v1.0.25](https://github.com/huachen19867/jiujiu-personal-player/releases/tag/v1.0.25) 下载。
+
 ## 编码和提交
 
 本仓库中文文档和源码统一使用 UTF-8。推送前建议跑：
