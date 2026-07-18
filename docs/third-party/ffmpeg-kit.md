@@ -10,7 +10,18 @@ Android 端只用本地构建的 `FFmpegKitNext` 来把正在打开的 `.ape` �
 - 构建配置：官方 `android-r27d` Nix profile，不传 `--enable-gpl`。
 - 许可证边界：该默认 bundle 为 LGPL v3；启用 GPL 库会转为 GPL v3，发布前必须重新做许可证审查。
 
-## 新电脑复建
+## 新电脑快速接手
+
+新电脑首次打 Android 包时，在 Windows PowerShell 的项目目录运行：
+
+```bash
+npm run android:bootstrap-ape
+npm run android:apk
+```
+
+前一条命令会从 [v1.0.25 Release](https://github.com/huachen19867/jiujiu-personal-player/releases/tag/v1.0.25) 下载固定的 `ffmpeg-kit-next-8.1.0-maven.zip`，解压到被 Git 忽略的 `android/.ffmpeg-kit-next-maven/`。脚本会检查其中是否存在预期的 AAR；它不下载或上传用户音乐文件。
+
+## 从源码复建
 
 准备好 WSL、Nix 和 Android SDK/NDK 后，在 WSL 的 Linux 家目录执行。源码不要放在 `/mnt/c`，避免 Nix/文件权限把构建拖慢：
 

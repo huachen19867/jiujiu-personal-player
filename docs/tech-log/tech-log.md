@@ -481,3 +481,7 @@ Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经�
 本轮按先红后绿增加了 APE 后缀、缓存命名/失败清理、APE 源登记、后台播放策略、自动读取入口和原生 APE 错误提示的回归测试。最终 `npm run check:encoding` 通过，扫描 69 个文本文件；`npm test -- --run` 6 个测试文件、64 条用例通过；`gradlew.bat :app:testDebugUnitTest` 通过；`npm run android:apk` 成功。外发包为 `C:\AI\Android\jiujiu-personal-player-v1.0.25-debug.apk`，包名 `cn.jiuju.personalplayer`，`versionCode=26`，`versionName=1.0.25`，大小 `89,640,270` bytes，SHA256 为 `FCF5D0AC62A244E5D9DE2A37C48288A07D0068319483BC4BABED0D5F5A82848E`；APK v2 签名、`zipalign -c -p 4` 和前台媒体服务权限检查均通过，包内包含四种 ABI 的 `libffmpegkit.so`、`libavcodec.so` 和 `libavformat.so`。
 
 本机 `adb devices` 没有连接设备，所以仍需真机验收三件事：导入并播放真实 `青花瓷.ape`、后台播放时打开带声音的视频是否保持音乐、锁屏状态连续播放与下一首是否仍和界面一致。当前包体比 v1.0.24 明显变大，原因是带入四 ABI 的 FFmpeg native 库；发布前若要减小下载体积，可在稳定后改为按 ABI 分包。
+
+合并到主仓库后的复验还发现一个接手边界：本地 Maven 仓库按设计被 `.gitignore` 排除，新的 checkout 若没有先放入该目录，Gradle 会明确报找不到 `com.arthenica:ffmpeg-kit-next:8.1.0`。这不是允许忽略的构建前提，因此将经验证的 Maven 仓库压缩为 Release 附件，并新增 `npm run android:bootstrap-ape`：它从固定 Release 下载、解压并校验 AAR 后才允许 Android 构建继续。二进制依赖仍不进 Git 历史；需要独立重建时保留上节 WSL/Nix 路径。
+
+第一次公开下载验证还暴露 Windows PowerShell 的默认 TLS 协商会被 GitHub 主动断开。下载脚本现在显式锁定 TLS 1.2，并在模拟全新 checkout 时成功从 Release 恢复 AAR；解压产物与构建缓存的 AAR 均为 `39,254,968` bytes、SHA256 `02D504FC4802368E2AE34CAA4752128DDA5CAF3E8352DBBC1FA7B1573A7DA642`。以后若 Release 下载地址或依赖版本变更，必须同时更新脚本、Release 附件和本节记录，不能只改其中一处。

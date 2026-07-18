@@ -60,8 +60,11 @@ npm run android:open
 如果本机装有 JDK 和 Android SDK，可以生成 debug APK：
 
 ```bash
+npm run android:bootstrap-ape
 npm run android:apk
 ```
+
+首次在新电脑上打 Android 包时，先运行 `android:bootstrap-ape`。它会从项目的 GitHub Release 下载固定的 FFmpegKitNext Android 依赖到忽略目录；之后再运行 `android:apk`。如果要自行复建这份依赖，见 `docs/third-party/ffmpeg-kit.md`。
 
 调试 APK 会复制到：
 
