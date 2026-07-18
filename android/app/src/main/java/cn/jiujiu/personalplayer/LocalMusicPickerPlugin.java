@@ -47,7 +47,10 @@ public class LocalMusicPickerPlugin extends Plugin {
         "audio/wav",
         "audio/x-wav",
         "audio/flac",
-        "audio/ogg"
+        "audio/ogg",
+        "audio/ape",
+        "audio/x-ape",
+        "application/x-ape"
     };
     private final ExecutorService folderScanExecutor = Executors.newSingleThreadExecutor();
 
@@ -340,6 +343,7 @@ public class LocalMusicPickerPlugin extends Plugin {
             case "aac":
             case "ogg":
             case "opus":
+            case "ape":
                 return true;
             default:
                 return false;

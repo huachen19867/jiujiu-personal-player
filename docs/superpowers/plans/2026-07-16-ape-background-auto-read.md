@@ -4,13 +4,15 @@
 
 **Goal:** Let Android users play local APE files, keep music playing when another app starts video audio, and make the automatic-local playlist expose only its real MediaStore scan action.
 
-**Architecture:** Media3 remains the only playback, notification, lock-screen and queue owner. APE tracks are detected in the native bridge and decoded on demand into an app-private WAV cache by the LGPL FFmpegKit audio package before the Media3 queue is updated. The automatic-local playlist gets a dedicated scan command instead of reusing the manual import menu.
+**Architecture:** Media3 remains the only playback, notification, lock-screen and queue owner. APE tracks are detected in the native bridge and decoded on demand into an app-private WAV cache by a locally built LGPL FFmpegKitNext archive before the Media3 queue is updated. The automatic-local playlist gets a dedicated scan command instead of reusing the manual import menu.
 
-**Tech Stack:** React 19, TypeScript, Vitest, Capacitor Android, Media3 1.10.1, FFmpegKit audio 6.0-2, Android JVM tests.
+**Tech Stack:** React 19, TypeScript, Vitest, Capacitor Android, Media3 1.10.1, FFmpegKitNext 8.1.0, Android JVM tests.
 
 ---
 
 ### Task 1: Correct the automatic-local playlist interaction
+
+**Status:** Complete.
 
 **Files:**
 - Modify: `src/components/PlaylistSwitcher.tsx`
@@ -51,6 +53,8 @@ Run: `npm test -- --run src/App.test.tsx -t "automatic local playlist"`
 Expected: PASS with scan called once and manual menu absent for the automatic playlist.
 
 ### Task 2: Make background mixing an explicit playback-service policy
+
+**Status:** Complete.
 
 **Files:**
 - Create: `android/app/src/main/java/cn/jiujiu/personalplayer/PlaybackServicePolicy.java`
@@ -100,11 +104,14 @@ Run the same Gradle command. Expected: `BUILD SUCCESSFUL`.
 
 ### Task 3: Add APE recognition and cache conversion primitives
 
+**Status:** Complete.
+
 **Files:**
 - Modify: `src/lib/musicFiles.ts`
 - Modify: `android/app/src/main/java/cn/jiujiu/personalplayer/LocalMusicPickerPlugin.java`
 - Create: `android/app/src/main/java/cn/jiujiu/personalplayer/ApePlaybackCache.java`
 - Create: `android/app/src/test/java/cn/jiujiu/personalplayer/ApePlaybackCacheTest.java`
+- Modify: `android/build.gradle`
 - Modify: `android/app/build.gradle`
 - Modify: `android/app/proguard-rules.pro`
 - Create: `docs/third-party/ffmpeg-kit.md`
@@ -123,15 +130,17 @@ Expected: APE is rejected and the JVM class is missing.
 
 Add `ape` to both web/native extension allowlists. Implement cache names as a SHA-256 digest of source URI plus `.wav`, and make cache files live below `context.getCacheDir()/ape-playback`. Do not run FFmpeg in this task.
 
-- [ ] **Step 4: Add the pinned LGPL dependency and license note**
+- [ ] **Step 4: Build and consume the pinned LGPL native archive**
 
-Add `implementation "com.arthenica:ffmpeg-kit-audio:6.0-2"` to the app module. Document that this retired package is used only for APE-to-WAV cache generation, is LGPL v3 unless a `-gpl` artifact is substituted, and must be replaced by a maintained source build before any store release.
+Build the upstream `FFmpegKitNext` `v8.1.0` source with its official `android-r27d` Nix profile, without `--enable-gpl`. Copy its generated `prebuilt/bundle-android-aar-24-maven` directory outside the Git worktree, add that local Maven directory to Gradle repositories, and add `implementation 'com.arthenica:ffmpeg-kit-next:8.1.0'` to the app module. Document the bootstrap command and the LGPL v3 boundary in `docs/third-party/ffmpeg-kit.md`.
 
-- [ ] **Step 5: Verify GREEN and dependency resolution**
+- [ ] **Step 5: Verify GREEN and local dependency resolution**
 
-Run the two focused tests and `gradlew.bat :app:dependencies --configuration debugRuntimeClasspath`. Expected: all tests pass and `ffmpeg-kit-audio` resolves from Maven Central.
+Run the two focused tests and `gradlew.bat :app:dependencies --configuration debugRuntimeClasspath` with the local Maven repository configured. Expected: all tests pass and `ffmpeg-kit-next` resolves from the generated local repository.
 
-### Task 4: Resolve APE media items before Media3 receives the queue
+### Task 4: Resolve APE sources lazily through Media3's data source
+
+**Status:** Complete.
 
 **Files:**
 - Modify: `android/app/src/main/java/cn/jiujiu/personalplayer/ApePlaybackCache.java`
@@ -149,7 +158,7 @@ Add a hook test that receives an Android native error with `errorCode: "ape-deco
 
 Run the hook test and `ApePlaybackCacheTest`. Expected: the generic playback error is shown and no cleanup behavior exists.
 
-- [ ] **Step 3: Add sequential background conversion**
+- [x] **Step 3: Add lazy background conversion**
 
 Use `FFmpegKitConfig.getSafParameterForRead(context, sourceUri)` and a single converter executor. For each queue item with an `.ape` URI, reuse an existing non-empty cache file or run:
 
@@ -157,7 +166,7 @@ Use `FFmpegKitConfig.getSafParameterForRead(context, sourceUri)` and a single co
 -y -i <saf-read-parameter> -vn -c:a pcm_s16le <cache-file>.wav
 ```
 
-Only invoke `MediaController.setMediaItems` after the active track and any APE entries in the submitted queue have resolved. Preserve original song id, playlist id, title and playback index while substituting only the playable URI. Delete partial WAV files and emit `ape-decode-failed` when FFmpeg returns failure.
+Register each APE source URI while building the native queue. When Media3 opens that source, `ApeDecodingDataSource` resolves it on the loader thread to a cached WAV URI. This preserves original song id, playlist id, title and playback index, avoids import-time work, deletes partial WAV output, and emits `ape-decode-failed` when FFmpeg returns failure.
 
 - [ ] **Step 4: Map the native error to a usable message**
 
@@ -168,6 +177,8 @@ Extend `NativeAudioPlayerEventPayload` with `errorCode?: string`; in the hook ma
 Run the same TypeScript and JVM targets. Expected: explicit APE messaging and failure cleanup tests pass.
 
 ### Task 5: Package, verify and document v1.0.25
+
+**Status:** In progress; commit follows final audit and release checks.
 
 **Files:**
 - Modify: `android/app/build.gradle`

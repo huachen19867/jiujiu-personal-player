@@ -20,6 +20,7 @@ function App() {
   const nativeMusicPicker = getNativeMusicPicker();
   const nativeAudioImportSupported = Boolean(nativeMusicPicker);
   const nativeFolderImportSupported = Boolean(nativeMusicPicker?.pickAudioFolder);
+  const nativeLibraryScanSupported = Boolean(nativeMusicPicker?.scanAudioFiles);
   const reauthorizationNotice = player.rememberedSongCount
     ? `上次有 ${player.rememberedSongCount} 首旧版歌曲需要重新选一次；新版导入后会自动保留。`
     : null;
@@ -35,28 +36,15 @@ function App() {
     setNotice(null);
   };
 
-  const importNativeAudio = async (mode: 'files' | 'folder' = 'files') => {
+  const importNativeFiles = async () => {
     const picker = getNativeMusicPicker();
     if (!picker) {
       setNotice('当前环境没有安卓多选能力，请改用普通选歌。');
       return;
     }
 
-    if (mode === 'folder' && !picker.pickAudioFolder) {
-      setNotice('当前版本暂不支持文件夹导入，请改用选歌曲。');
-      return;
-    }
-
     try {
-      if (mode === 'folder') {
-        setNotice('正在扫描文件夹，请稍等。');
-      }
-
-      const scanAudioFiles = player.activePlaylistId === AUTO_LOCAL_PLAYLIST_ID ? picker.scanAudioFiles : undefined;
-      const result =
-        mode === 'folder'
-          ? await picker.pickAudioFolder!()
-          : await (scanAudioFiles ? scanAudioFiles() : picker.pickAudioFiles());
+      const result = await picker.pickAudioFiles();
       const songs = result.songs.map((asset, index) => createSongFromNativeAudio(asset, index));
       if (!songs.length) {
         setNotice(result.message ?? null);
@@ -66,7 +54,53 @@ function App() {
       player.addSongs(songs);
       setNotice(result.message ?? null);
     } catch {
-      setNotice(mode === 'folder' ? '文件夹导入失败，请改用选歌曲。' : '安卓多选导入失败，请改用普通选歌。');
+      setNotice('安卓多选导入失败，请改用普通选歌。');
+    }
+  };
+
+  const importNativeFolder = async () => {
+    const picker = getNativeMusicPicker();
+    if (!picker?.pickAudioFolder) {
+      setNotice('当前版本暂不支持文件夹导入，请改用选歌曲。');
+      return;
+    }
+
+    try {
+      setNotice('正在扫描文件夹，请稍等。');
+      const result = await picker.pickAudioFolder();
+      const songs = result.songs.map((asset, index) => createSongFromNativeAudio(asset, index));
+      if (!songs.length) {
+        setNotice(result.message ?? null);
+        return;
+      }
+
+      player.addSongs(songs);
+      setNotice(result.message ?? null);
+    } catch {
+      setNotice('文件夹导入失败，请改用选歌曲。');
+    }
+  };
+
+  const scanNativeLibrary = async () => {
+    const picker = getNativeMusicPicker();
+    if (!picker?.scanAudioFiles) {
+      setNotice('当前版本暂不支持读取本机音乐。');
+      return;
+    }
+
+    try {
+      setNotice('正在读取本机音乐，请稍等。');
+      const result = await picker.scanAudioFiles();
+      const songs = result.songs.map((asset, index) => createSongFromNativeAudio(asset, index));
+      if (!songs.length) {
+        setNotice(result.message ?? '没有读取到本机音乐。');
+        return;
+      }
+
+      player.addSongs(songs);
+      setNotice(result.message ?? null);
+    } catch {
+      setNotice('读取本机音乐失败，请检查音乐权限。');
     }
   };
 
@@ -116,9 +150,11 @@ function App() {
               notice={notice ?? player.errorMessage ?? reauthorizationNotice}
               nativeAudioImportSupported={nativeAudioImportSupported}
               nativeFolderImportSupported={nativeFolderImportSupported}
+              nativeLibraryScanSupported={nativeLibraryScanSupported}
               onFilesSelected={addFiles}
-              onNativeAudioImport={() => importNativeAudio('files')}
-              onNativeFolderImport={() => importNativeAudio('folder')}
+              onNativeAudioImport={importNativeFiles}
+              onNativeFolderImport={importNativeFolder}
+              onNativeLibraryScan={scanNativeLibrary}
               onSelectPlaylist={player.selectPlaylist}
               onRenamePlaylist={player.renamePlaylist}
             />

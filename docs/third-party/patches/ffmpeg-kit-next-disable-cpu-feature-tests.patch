@@ -1,0 +1,7 @@
+diff --git a/scripts/android/cpu-features.sh b/scripts/android/cpu-features.sh
+index 9fdad71..e20f845 100755
+--- a/scripts/android/cpu-features.sh
++++ b/scripts/android/cpu-features.sh
+@@ -3 +3 @@
+-$(android_ndk_cmake) || return 1
++$(android_ndk_cmake) -DBUILD_TESTING=OFF || return 1

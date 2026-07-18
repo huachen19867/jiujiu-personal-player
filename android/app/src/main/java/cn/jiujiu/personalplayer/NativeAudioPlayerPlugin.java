@@ -56,8 +56,9 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         @Override
         public void onPlayerError(PlaybackException error) {
             JSObject event = createState(controller);
-            event.put("message", error.getMessage());
-            event.put("errorCode", error.errorCode);
+            boolean apeDecodeFailed = wasCausedByApeDecodeFailure(error);
+            event.put("message", apeDecodeFailed ? "APE decoding failed" : error.getMessage());
+            event.put("errorCode", apeDecodeFailed ? "ape-decode-failed" : error.errorCode);
             notifyListeners("error", event);
         }
     };
@@ -107,6 +108,7 @@ public final class NativeAudioPlayerPlugin extends Plugin {
 
         withController(call, mediaController -> {
             NativeTrack requestedTrack = NativeTrack.from(call, uri);
+            ApeSourceRegistry.register(requestedTrack.uri, requestedTrack.mimeType, requestedTrack.title);
             takePersistableReadPermission(requestedTrack.uri);
 
             List<MediaItem> queue = mediaItemsFrom(call.getArray("queue", null));
@@ -360,6 +362,7 @@ public final class NativeAudioPlayerPlugin extends Plugin {
             try {
                 NativeTrack track = NativeTrack.from(queue.getJSONObject(index));
                 if (track != null) {
+                    ApeSourceRegistry.register(track.uri, track.mimeType, track.title);
                     mediaItems.add(track.toMediaItem());
                 }
             } catch (JSONException ignored) {
@@ -453,6 +456,17 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         return milliseconds / 1000.0;
     }
 
+    private static boolean wasCausedByApeDecodeFailure(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof ApeDecodeException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
     private interface ControllerAction {
         void run(MediaController mediaController);
     }
@@ -464,14 +478,16 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         final String uri;
         final String title;
         final String playlist;
+        final String mimeType;
 
-        NativeTrack(String songId, String playlistId, int songIndex, String uri, String title, String playlist) {
+        NativeTrack(String songId, String playlistId, int songIndex, String uri, String title, String playlist, String mimeType) {
             this.songId = blankToFallback(songId, uri);
             this.playlistId = blankToFallback(playlistId, "");
             this.songIndex = songIndex;
             this.uri = uri;
             this.title = blankToFallback(title, "99 Personal Player");
             this.playlist = blankToFallback(playlist, "Local playlist");
+            this.mimeType = blankToFallback(mimeType, "");
         }
 
         MediaItem toMediaItem() {
@@ -497,7 +513,8 @@ public final class NativeAudioPlayerPlugin extends Plugin {
                 valueOr(call.getInt("songIndex", -1), -1),
                 uri,
                 call.getString("title", "99 Personal Player"),
-                call.getString("playlist", "Local playlist")
+                call.getString("playlist", "Local playlist"),
+                call.getString("mimeType", "")
             );
         }
 
@@ -512,7 +529,8 @@ public final class NativeAudioPlayerPlugin extends Plugin {
                 value.optInt("songIndex", -1),
                 uri,
                 value.optString("title", "99 Personal Player"),
-                value.optString("playlist", "Local playlist")
+                value.optString("playlist", "Local playlist"),
+                value.optString("mimeType", "")
             );
         }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileMusic, FolderOpen, Pencil, Plus } from 'lucide-react';
+import { FileMusic, FolderOpen, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { AUTO_LOCAL_PLAYLIST_ID } from '../lib/storage';
 import type { PlaylistGroup } from '../types/music';
 
 interface PlaylistSwitcherProps {
@@ -8,9 +9,11 @@ interface PlaylistSwitcherProps {
   notice: string | null;
   nativeAudioImportSupported: boolean;
   nativeFolderImportSupported: boolean;
+  nativeLibraryScanSupported: boolean;
   onFilesSelected: (files: FileList | File[]) => void;
   onNativeAudioImport: () => void;
   onNativeFolderImport: () => void;
+  onNativeLibraryScan: () => void;
   onSelectPlaylist: (playlistId: string) => void;
   onRenamePlaylist: (playlistId: string, name: string) => void;
 }
@@ -21,9 +24,11 @@ export function PlaylistSwitcher({
   notice,
   nativeAudioImportSupported,
   nativeFolderImportSupported,
+  nativeLibraryScanSupported,
   onFilesSelected,
   onNativeAudioImport,
   onNativeFolderImport,
+  onNativeLibraryScan,
   onSelectPlaylist,
   onRenamePlaylist,
 }: PlaylistSwitcherProps) {
@@ -75,6 +80,7 @@ export function PlaylistSwitcher({
       <div className="playlist-switcher-track">
         {playlists.map((playlist) => {
           const isActive = playlist.id === activePlaylistId;
+          const isAutoLocal = playlist.id === AUTO_LOCAL_PLAYLIST_ID;
           const isActionOpen = playlist.id === actionPlaylistId;
           const className = [
             'playlist-tab',
@@ -105,7 +111,20 @@ export function PlaylistSwitcher({
               </button>
 
               {isActionOpen ? (
-                nativeAudioImportSupported ? (
+                isAutoLocal && nativeLibraryScanSupported ? (
+                  <button
+                    className="playlist-tab-action playlist-tab-add"
+                    type="button"
+                    aria-label="读取本机音乐"
+                    onClick={() => {
+                      setActionPlaylistId(null);
+                      setImportMenuPlaylistId(null);
+                      onNativeLibraryScan();
+                    }}
+                  >
+                    <RefreshCw aria-hidden="true" size={15} />
+                  </button>
+                ) : isAutoLocal ? null : nativeAudioImportSupported ? (
                   <button
                     className="playlist-tab-action playlist-tab-add"
                     type="button"
@@ -121,7 +140,7 @@ export function PlaylistSwitcher({
                     <input
                       aria-label={`给${playlist.name}添加歌曲`}
                       type="file"
-                      accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus"
+                      accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape"
                       multiple
                       onChange={(event) => {
                         if (event.currentTarget.files) {
@@ -134,7 +153,7 @@ export function PlaylistSwitcher({
                 )
               ) : null}
 
-              {isActionOpen ? (
+              {isActionOpen && !isAutoLocal ? (
                 <button
                   className="playlist-tab-action playlist-tab-rename"
                   type="button"

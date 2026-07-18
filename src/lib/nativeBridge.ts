@@ -20,6 +20,7 @@ export interface NativeAudioQueueItem {
   uri: string;
   title: string;
   playlist: string;
+  mimeType?: string;
   duration?: number;
 }
 
@@ -51,13 +52,14 @@ export interface NativeAudioPlayerEventPayload {
   title?: string;
   playlist?: string;
   message?: string;
-  errorCode?: number;
+  errorCode?: number | string;
 }
 
 export interface NativeAudioPlayerPlugin {
   load: (options: {
     uri: string;
     volume: number;
+    mimeType?: string;
     title?: string;
     playlist?: string;
     songId?: string;

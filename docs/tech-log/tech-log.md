@@ -467,3 +467,17 @@ Android 侧把文件夹扫描从回调线程挪到 `ExecutorService` 单线程�
 Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经编译，但 Gradle 8.14.3 写入 worker classpath 响应文件时把 `C:\AI\设计\自用99新唱机` 编成乱码，最终报 `ClassNotFoundException`。业务代码无关，解决方法是把隔离 worktree 放到纯英文路径 `C:\AI\worktrees\jiujiu-native-playback-core`；同一测试随即通过。以后在中文主仓库下做 Android JVM 单测，应继续使用英文 worktree，APK 构建本身不受该问题影响。
 
 验证结果：`npm run check:encoding` 通过，扫描 67 个文本文件；`npm test -- --run` 6 个测试文件、62 条用例通过；`npm run build` 通过；`npm audit --audit-level=moderate` 为 0 vulnerabilities；Gradle `testDebugUnitTest` 和 `assembleDebug` 通过。发布版本递增到 `versionCode=25`、`versionName=1.0.24`，外发包为 `C:\AI\Android\jiujiu-personal-player-v1.0.24-debug.apk`；APK v2 签名、`zipalign`、包名、版本和 `FOREGROUND_SERVICE_MEDIA_PLAYBACK` 权限检查通过，SHA256 为 `BF40D9D51E62557EF9EA7A450F95E5DF1D1FEDFE816C33C4BADFAF9381987E1D`。本机没有连接 Android 设备，因此“锁屏后连续播完多首、通知栏控制与界面一致”仍需在真机安装此包后验收。
+
+# 2026-07-18 技术日志
+
+## v1.0.25：APE 按需解码、视频混音与自动读取入口
+
+本轮先定位了 `青花瓷.ape` 无法播放的两层原因：前端和 Android 文件选择器的后缀白名单都没有 `ape`，而 Media3 标准解码器也不支持 Monkey's Audio。只放开后缀会让文件进歌单但依旧无法播放，因此 Android 端接入本地构建的 `FFmpegKitNext 8.1.0`。实现没有在导入时转码：`ApeSourceRegistry` 在原生队列建立时登记 APE 源，`ApeDecodingDataSource` 只在 Media3 真正打开那一首时，用 FFmpeg 解到 `cacheDir/ape-playback/<sha256>.wav`，成功后复用缓存，失败会删除半成品并把错误映射为“此 APE 文件无法解码或已损坏”。这样 4000 首导入和文件夹扫描不会被 APE 转码放大成黑屏风险。
+
+依赖方面，已验证旧 `com.arthenica:ffmpeg-kit-*` Maven 工件不可解析，不能再用。改为从上游 `FFmpegKitNext v8.1.0` 用官方 `android-r27d` profile 构建，并把生成的 `bundle-android-aar-24-maven` 放到忽略目录 `android/.ffmpeg-kit-next-maven/`。WSL 环境的 `cpu-features` GoogleTest 下载会被 DNS 卡住，因此新增补丁关闭那套非运行时单测；FFmpeg 和 AAR 构建仍完成。默认 bundle 不带 GPL 选项，许可证边界是 LGPL v3；新电脑复建路径、补丁和复制命令已记录在 `docs/third-party/ffmpeg-kit.md`。
+
+视频启动导致音乐暂停的根因是 `PlaybackService` 为 ExoPlayer 开启了自动音频焦点处理。`PlaybackServicePolicy` 现在关闭这个自动让渡，但保留耳机拔出暂停；普通有声视频不再主动让音乐停止，来电、语音助手和系统级独占音频仍以 Android 系统行为为准。自动读取歌单也不再复用普通歌单导入菜单，而是直接执行 MediaStore“读取本机音乐/重新扫描本机音乐”；普通歌单仍有明确的“选歌、可多选”和“选文件夹”。
+
+本轮按先红后绿增加了 APE 后缀、缓存命名/失败清理、APE 源登记、后台播放策略、自动读取入口和原生 APE 错误提示的回归测试。最终 `npm run check:encoding` 通过，扫描 69 个文本文件；`npm test -- --run` 6 个测试文件、64 条用例通过；`gradlew.bat :app:testDebugUnitTest` 通过；`npm run android:apk` 成功。外发包为 `C:\AI\Android\jiujiu-personal-player-v1.0.25-debug.apk`，包名 `cn.jiuju.personalplayer`，`versionCode=26`，`versionName=1.0.25`，大小 `89,640,270` bytes，SHA256 为 `FCF5D0AC62A244E5D9DE2A37C48288A07D0068319483BC4BABED0D5F5A82848E`；APK v2 签名、`zipalign -c -p 4` 和前台媒体服务权限检查均通过，包内包含四种 ABI 的 `libffmpegkit.so`、`libavcodec.so` 和 `libavformat.so`。
+
+本机 `adb devices` 没有连接设备，所以仍需真机验收三件事：导入并播放真实 `青花瓷.ape`、后台播放时打开带声音的视频是否保持音乐、锁屏状态连续播放与下一首是否仍和界面一致。当前包体比 v1.0.24 明显变大，原因是带入四 ABI 的 FFmpeg native 库；发布前若要减小下载体积，可在稳定后改为按 ABI 分包。

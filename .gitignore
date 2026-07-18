@@ -30,3 +30,6 @@ Thumbs.db
 
 # Isolated feature workspaces
 .worktrees/
+
+# Locally built FFmpegKitNext Maven repository for Android APE decoding
+android/.ffmpeg-kit-next-maven/

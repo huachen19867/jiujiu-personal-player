@@ -1,6 +1,6 @@
 import type { Song } from '../types/music';
 
-const AUDIO_EXTENSIONS = new Set(['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus']);
+const AUDIO_EXTENSIONS = new Set(['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'ape']);
 const EXTENSION_MIME_TYPES = new Map([
   ['mp3', 'audio/mpeg'],
   ['flac', 'audio/flac'],
@@ -9,6 +9,7 @@ const EXTENSION_MIME_TYPES = new Map([
   ['aac', 'audio/aac'],
   ['ogg', 'audio/ogg'],
   ['opus', 'audio/ogg'],
+  ['ape', 'audio/ape'],
 ]);
 let fallbackIdSequence = 0;
 

@@ -342,7 +342,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '歌单一：0 首歌' })).toBeInTheDocument();
   });
 
-  it('scans the Android media library from the auto local playlist tab', async () => {
+  it('scans the Android media library directly from the automatic local playlist', async () => {
     const user = userEvent.setup();
     const pickAudioFiles = vi.fn();
     const scanAudioFiles = vi.fn().mockResolvedValue({
@@ -367,7 +367,14 @@ describe('App', () => {
 
     render(<App />);
 
-    await importNativeSongsToPlaylist(user, '自动读取本地');
+    await revealPlaylistActions(user, '自动读取本地');
+
+    expect(screen.getByRole('button', { name: '读取本机音乐' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '打开自动读取本地导入方式' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /选歌曲导入自动读取本地/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /选文件夹导入自动读取本地/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '读取本机音乐' }));
 
     expect(scanAudioFiles).toHaveBeenCalledTimes(1);
     expect(pickAudioFiles).not.toHaveBeenCalled();

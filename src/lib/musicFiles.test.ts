@@ -35,6 +35,17 @@ describe('music file utilities', () => {
     expect(isAudioFile(text)).toBe(false);
   });
 
+  it('accepts APE files by extension and normalizes their MIME type', () => {
+    const ape = new File(['ape'], '青花瓷.ape', { type: '' });
+
+    expect(isAudioFile(ape)).toBe(true);
+    expect(createSongsFromFiles([ape])[0]).toMatchObject({
+      name: '青花瓷',
+      type: 'audio/ape',
+      url: 'blob:青花瓷.ape',
+    });
+  });
+
   it('creates playlist songs from selected files and skips non-audio files', () => {
     const files = [
       new File(['audio'], 'Blue Monday.mp3', { type: 'audio/mpeg' }),

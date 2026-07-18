@@ -11,6 +11,7 @@
 - 本地音乐播放：支持从手机本地选择音频文件，也支持选择一个文件夹并递归导入其中的音频。
 - 多歌单管理：可以把歌曲放进不同歌单，切换查看和播放范围。
 - 自动读取本地：用于读取手机媒体库里的本地音频，适合几千首歌的大歌库。
+- APE 按需播放：Android 端可在首次播放时解码 `.ape`，不会在导入时批量转码或修改源文件。
 - 基础播放控制：播放、暂停、上一首、下一首、进度、音量、顺序播放和随机播放。
 - 后台播放能力：Android 端接入原生播放、媒体通知和前台播放服务。
 - 问题反馈：应用内提供微信公众号和 GitHub 链接。
@@ -65,7 +66,7 @@ npm run android:apk
 调试 APK 会复制到：
 
 - `C:\AI\Android\jiujiu-personal-player-debug.apk`
-- `C:\AI\Android\jiujiu-personal-player-v1.0.24-debug.apk`
+- `C:\AI\Android\jiujiu-personal-player-v1.0.25-debug.apk`
 
 ## 编码和提交
 
@@ -82,6 +83,7 @@ npm run build
 ## 项目记录
 
 - 发布和分发说明：`docs/release-and-distribution.md`
+- APE 原生依赖复建说明：`docs/third-party/ffmpeg-kit.md`
 - 技术日志：`docs/tech-log/tech-log.md`
 
 ## 仓库

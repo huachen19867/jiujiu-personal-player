@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -20,9 +21,11 @@ public final class PlaybackService extends MediaSessionService {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build();
 
-        player = new ExoPlayer.Builder(this).build();
-        player.setAudioAttributes(audioAttributes, true);
-        player.setHandleAudioBecomingNoisy(true);
+        player = new ExoPlayer.Builder(this)
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(new ApeDecodingDataSource.Factory(this)))
+            .build();
+        player.setAudioAttributes(audioAttributes, PlaybackServicePolicy.shouldHandleAudioFocus());
+        player.setHandleAudioBecomingNoisy(PlaybackServicePolicy.shouldHandleBecomingNoisy());
         player.setWakeMode(C.WAKE_MODE_LOCAL);
         mediaSession = new MediaSession.Builder(this, player).build();
     }

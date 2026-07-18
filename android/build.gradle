@@ -20,6 +20,7 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        maven { url uri("$rootDir/.ffmpeg-kit-next-maven") }
         mavenCentral()
     }
 }

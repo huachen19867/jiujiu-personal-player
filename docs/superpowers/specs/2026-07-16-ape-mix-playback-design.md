@@ -30,7 +30,7 @@
 
 不在导入时转码，而是在首次播放 APE 时由原生后台任务解码为应用缓存目录中的 WAV 文件，再交给现有 Media3 队列播放。这样不会修改用户源文件，也不会在一次性选歌或扫描文件夹时阻塞界面；缓存命中后可以直接播放。
 
-初始方案中的 Media3 FFmpeg renderer 不适用于 APE：该扩展的 MIME 映射没有 Monkey's Audio，且还需要 Media3 extractor 先解析容器。因此改用 FFmpegKit 的 LGPL 音频包执行单曲按需转码，保留 Media3 作为唯一的播放、后台、锁屏与队列核心。该依赖已停止维护，仓库需明确记录其版本、许可证和替换边界；后续若升级为 FFmpegKitNext，应替换为自建原生库而不是继续堆叠旧包。
+初始方案中的 Media3 FFmpeg renderer 不适用于 APE：该扩展的 MIME 映射没有 Monkey's Audio，且还需要 Media3 extractor 先解析容器。因此采用本地构建的 `FFmpegKitNext 8.1.0` LGPL v3 AAR 执行单曲按需转码，保留 Media3 作为唯一的播放、后台、锁屏与队列核心。旧 `com.arthenica:ffmpeg-kit-*` Maven 包已下线，不能作为构建依赖；新机器须按 `docs/third-party/ffmpeg-kit.md` 重建本地 Maven 仓库。
 
 为满足“视频与音乐同时播放”，ExoPlayer 关闭自动音频焦点让渡，但保留媒体用途、前台服务、耳机拔出保护和系统音量控制。普通视频不会再让音乐自动暂停；来电、语音助手、车载系统或厂商强制独占音频的最终输出仍由 Android 系统决定，应用不承诺绕过系统级静音或独占策略。
 
@@ -46,7 +46,7 @@
 
 ### 原生播放服务
 
-`PlaybackService` 继续是唯一的播放器和队列真相来源。它关闭自动音频焦点处理；`NativeAudioPlayerPlugin` 在交给服务前解析 APE 缓存 URI，React 侧 API 不改变。耳机拔出、手动暂停、下一首、锁屏控制和系统媒体会话保持现有行为。
+`PlaybackService` 继续是唯一的播放器和队列真相来源。它关闭自动音频焦点处理；`ApeDecodingDataSource` 在 Media3 打开 APE 源时替换为缓存 WAV URI，`NativeAudioPlayerPlugin` 只登记 APE 源 URI，React 侧 API 不改变。耳机拔出、手动暂停、下一首、锁屏控制和系统媒体会话保持现有行为。
 
 ### 歌单入口
 
@@ -59,9 +59,9 @@
 
 ## 错误处理与兼容边界
 
-- FFmpegKit 依赖无法解析时，Android 构建必须失败，不能生成“看似支持 APE”的安装包。
+- 本地 FFmpegKitNext Maven 仓库缺失时，Android 构建必须失败，不能生成“看似支持 APE”的安装包。
 - APE 文件导入成功但解码失败时，歌曲仍保留在歌单中；用户可以删除、重试或播放其他曲目，播放器状态不可卡死。失败缓存会删除，不能被下次播放误命中。
-- 仅对 Android 原生 URI 启用 FFmpeg renderer；浏览器环境不伪造 APE 支持。
+- 仅对 Android 原生 URI 启用 FFmpegKitNext 解码数据源；浏览器环境不伪造 APE 支持。
 - 视频混音策略不抢占其他应用焦点。若设备或系统强制使本应用静音，恢复到前台后界面状态必须与原生服务状态一致。
 
 ## 测试与验收

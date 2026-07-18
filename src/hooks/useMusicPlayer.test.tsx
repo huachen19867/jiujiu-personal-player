@@ -270,6 +270,13 @@ describe('useMusicPlayer', () => {
         uri: 'content://media/audio/1',
         volume: 0.85,
         title: 'Native One',
+        mimeType: 'audio/mpeg',
+        queue: [
+          expect.objectContaining({
+            songId: 'native-one',
+            mimeType: 'audio/mpeg',
+          }),
+        ],
       }),
     );
     expect(nativePlayer.play).toHaveBeenCalled();
@@ -422,6 +429,42 @@ describe('useMusicPlayer', () => {
     );
     expect(result.current.currentSong?.id).toBe('native-two');
     expect(result.current.isPlaying).toBe(true);
+  });
+
+  it('explains when the native APE decoder cannot read a track', async () => {
+    const nativeListeners = new Map<string, (event?: NativeAudioPlayerEventPayload) => void>();
+    const nativePlayer = {
+      load: vi.fn().mockResolvedValue({ duration: 199 }),
+      play: vi.fn().mockResolvedValue({}),
+      pause: vi.fn().mockResolvedValue({}),
+      seek: vi.fn().mockResolvedValue({}),
+      setVolume: vi.fn().mockResolvedValue({}),
+      getState: vi.fn().mockResolvedValue({ currentTime: 0, duration: 199, isPlaying: false, ended: false }),
+      addListener: vi.fn((eventName: string, listener: (event?: NativeAudioPlayerEventPayload) => void) => {
+        nativeListeners.set(eventName, listener);
+        return Promise.resolve({ remove: vi.fn() });
+      }),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: nativePlayer } },
+    });
+    const { result } = renderHook(() => useMusicPlayer());
+
+    act(() => result.current.addSongs([{ ...makeNativeSong('ape-track'), type: 'audio/ape' }]));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    act(() =>
+      nativeListeners.get('error')?.({
+        errorCode: 'ape-decode-failed',
+        message: 'Decoder failed',
+      }),
+    );
+
+    expect(result.current.errorMessage).toBe('此 APE 文件无法解码或已损坏。');
   });
 
   it('uses native progress events instead of polling the playback service', async () => {

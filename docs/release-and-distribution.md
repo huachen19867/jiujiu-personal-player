@@ -25,7 +25,7 @@ cn.jiujiu.personalplayer
 
 ```text
 C:\AI\Android\jiujiu-personal-player-debug.apk
-C:\AI\Android\jiujiu-personal-player-v1.0.24-debug.apk
+C:\AI\Android\jiujiu-personal-player-v1.0.25-debug.apk
 ```
 
 本地生成命令：
@@ -36,7 +36,7 @@ npm run android:apk
 
 注意：当前是 debug 签名包，适合发给自己或朋友测试。真正上架应用商店时，需要做 release 签名，并且长期保存签名文件；签名丢了，以后就没法给同一个应用正常升级。
 
-Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增 `versionCode`。`1.0.0` 的测试包使用 `versionCode=1`；`1.0.1` 升到 `versionCode=2`；`1.0.2` 升到 `versionCode=3`；`1.0.3` 升到 `versionCode=4`；`1.0.4` 升到 `versionCode=5`；`1.0.5` 升到 `versionCode=6`；`1.0.6` 升到 `versionCode=7`；`1.0.7` 升到 `versionCode=8`；`1.0.8` 升到 `versionCode=9`；`1.0.9` 升到 `versionCode=10`。如果手机浏览器缓存了旧 APK，优先下载带版本号的文件名。
+Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增 `versionCode`。当前 `1.0.25` 使用 `versionCode=26`；如果手机浏览器缓存了旧 APK，优先下载带版本号的文件名。
 
 ## 热更新判断
 
@@ -72,11 +72,11 @@ Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增
 
 ## 手机文件导入边界
 
-“选歌，可多选”是手机端唯一导入入口。Android App 内不再完全依赖 WebView 文件输入，而是优先调用原生 `ACTION_OPEN_DOCUMENT`，并显式设置 `EXTRA_ALLOW_MULTIPLE`。桌面网页和非原生环境才回退到普通 `<input type="file" multiple>`。
+普通歌单的加号提供两种明确入口：“选歌，可多选”会调用原生 `ACTION_OPEN_DOCUMENT`，并显式设置 `EXTRA_ALLOW_MULTIPLE`；“选文件夹”会调用 `ACTION_OPEN_DOCUMENT_TREE`，递归导入该文件夹及其子文件夹中的可播放音频。桌面网页和非原生环境才回退到普通 `<input type="file" multiple>`。
 
-“导入文件夹”已经从产品入口移除。它依赖网页的 File System Access API，比如 `showDirectoryPicker`，这个能力在手机浏览器和 Android WebView 中经常不可用；既然最终场景是手机端，就不应该把一个不可依赖的入口留给用户误点。
+“自动读取本地”是独立的特殊歌单，只显示“读取本机音乐”或“重新扫描本机音乐”，通过 Android MediaStore 读取已有媒体库，不复用普通歌单的选歌/选文件夹菜单。它适合几千首规模的音乐库，避免系统文件选择器一次回传过多 URI 导致 WebView 卡顿。
 
-如果以后要做真正的“扫描手机音乐文件夹”，就不能继续只靠网页 API，需要接 Android 原生 MediaStore 或文件权限插件；iOS 也会受系统沙盒限制，通常只能让用户从 Files 中显式选择文件。
+`.ape` 仅在 Android App 内支持：用户导入后保留原始文件，首次播放时由原生层按需转为应用缓存中的 WAV，再交给 Media3 播放。Web/PWA 继续以浏览器能否解码为准，不承诺 APE 播放。
 
 ## 后台播放边界
 
@@ -85,3 +85,5 @@ Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增
 `1.0.7` 开始补入基础 `MediaSession` 和媒体通知：播放时会在通知栏/锁屏显示曲名、当前歌单以及上一首/播放暂停/下一首控制。`1.0.8` 起，前端会把播放范围内的 `content://` 队列同步给原生播放器，原生层播完当前曲目或响应锁屏下一首时，可直接加载下一首并继续播放，不再完全依赖后台中的 WebView 事件。`1.0.9` 增加 `mediaPlayback` 前台服务，播放中会把进程提升到 Android 前台媒体播放链路，减少锁屏或切后台一段时间后被系统暂停/回收的概率。如果用户从任务列表划掉应用、系统强杀进程，或厂商省电策略强限制后台活动，音乐仍可能停止；这类情况需要后续继续补电池优化提示和更完整的发布级后台策略。
 
 `1.0.24` 将旧的 `MediaPlayer + 通知空壳服务` 改为 Media3 `ExoPlayer + MediaSessionService`：播放器和队列真正由服务持有，Capacitor 插件只作为控制器连接。React 页面销毁或 WebView 挂起不会再释放播放器；原生自动切歌、锁屏下一首和应用内下一首使用同一队列，恢复应用时先读取服务状态，避免界面状态覆盖后台正在播放的曲目。
+
+`1.0.25` 关闭了播放器的自动音频焦点让渡。普通 App 启动有声视频时，音乐不会主动暂停；耳机拔出仍会暂停。来电、语音助手、车载系统及厂商强制独占音频仍由 Android 系统决定，不能也不应由 App 绕过。

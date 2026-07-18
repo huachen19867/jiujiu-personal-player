@@ -197,6 +197,7 @@ export function useMusicPlayer() {
         .load({
           uri: currentSong.nativeUri,
           volume: volumeRef.current,
+          mimeType: currentSong.type,
           title: currentSong.name,
           playlist: currentPlaylist?.name ?? DEFAULT_PLAYLIST_NAME,
           songId: currentSong.id,
@@ -558,7 +559,11 @@ export function useMusicPlayer() {
     registerListener('error', (event) => {
       syncNativeTrackState(event);
       setIsPlaying(false);
-      setErrorMessage(event?.message || 'Native playback failed.');
+      setErrorMessage(
+        event?.errorCode === 'ape-decode-failed'
+          ? '此 APE 文件无法解码或已损坏。'
+          : event?.message || 'Native playback failed.',
+      );
     });
 
     return () => {
@@ -1069,6 +1074,7 @@ function createNativePlaybackQueueOptions(
         uri: entry.song.nativeUri,
         title: entry.song.name,
         playlist: playlistName,
+        mimeType: entry.song.type,
         duration: entry.song.duration,
       },
     ];
