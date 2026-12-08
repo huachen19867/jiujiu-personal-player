@@ -48,7 +48,19 @@ jobs:
           mkdir -p android/.ffmpeg-kit-next-maven
           curl -fsSL -o /tmp/ffmpeg-kit-next-8.1.0-maven.zip \
             "https://github.com/huachen19867/jiujiu-personal-player/releases/download/v1.0.25/ffmpeg-kit-next-8.1.0-maven.zip"
-          unzip -q -o /tmp/ffmpeg-kit-next-8.1.0-maven.zip -d android/.ffmpeg-kit-next-maven
+          python3 - <<'PY'
+          import os, zipfile
+          out = "android/.ffmpeg-kit-next-maven"
+          with zipfile.ZipFile("/tmp/ffmpeg-kit-next-8.1.0-maven.zip") as zf:
+              for info in zf.infolist():
+                  rel = info.filename.replace("\\", "/").lstrip("/")
+                  if not rel or rel.endswith("/"):
+                      continue
+                  target = os.path.join(out, rel)
+                  os.makedirs(os.path.dirname(target), exist_ok=True)
+                  with zf.open(info) as src, open(target, "wb") as dst:
+                      dst.write(src.read())
+          PY
           test -f android/.ffmpeg-kit-next-maven/com/arthenica/ffmpeg-kit-next/8.1.0/ffmpeg-kit-next-8.1.0.aar
 
       - name: Verify encoding and unit tests
