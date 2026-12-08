@@ -499,3 +499,11 @@ Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经�
 踩坑记录：Windows 环境下开启本机 HTTP 代理（`127.0.0.1:7897`）时，Git 默认 `http.sslbackend=schannel` 访问 GitHub 可能触发 TLS 握手失败，临时加上 `-c http.sslBackend=openssl -c http.version=HTTP/1.1` 即可稳定拉取与推送。另外在 PowerShell 执行策略受限环境下，调用 npm 需显式使用 `npm.cmd`。GitHub Actions Ubuntu runner 侧排查并修复了三处跨平台坑点：直接复用 runner 预装的 `sdkmanager`（绕过旧 action 请求废弃 `tools` 包）、用 Python `zipfile` 将 `v1.0.25` 中 Windows 打包的 `ffmpeg-kit-next` zip 反斜杠路径规范为 POSIX 路径解压，以及在 `./gradlew assembleDebug` 中通过 `-Dorg.gradle.java.home="${JAVA_HOME}"` 覆盖 `android/gradle.properties` 里的 Windows 路径。
 
 验证结果：`npm.cmd run check:encoding` 通过；`npm.cmd test -- --run` 7 个测试文件、71 条用例全绿（新增 `src/lib/songSearch.test.ts` 5 条与 `src/App.test.tsx` 2 条）；`npm.cmd run build` 通过。真机上首次从本地 debug 包切换至云端 debug 包时，由于 debug 签名密钥不同，需先卸载旧版再安装新版。
+
+## v1.0.27：搜索结果一键加入歌单与 arm64-v8a 包体瘦身
+
+本轮针对大歌库场景补齐“搜到歌后顺手收进歌单”的闭环：在 `useMusicPlayer` 中新增 `addSongToPlaylist(targetPlaylistId, song)`，与搜索模块共用 `isSameSong` 判重规则（原生歌曲优先按 `nativeUri` 判重，网页歌曲按 `id`/`url`/元信息判重），加入目标歌单时为副本分配独立 `id` 并自动排除“自动读取本地”歌单；同时在 `removeSongs` 和 `clearPlaylist` 释放网页 `blob:` URL 时检查跨歌单共享引用，避免删除副本误伤原歌单播放。搜索结果卡片右侧新增轻量加号按钮，点击展开普通歌单选择区，已在该歌单的歌曲置灰提示“已在”，点击任意目标歌单即可直接收录并给出状态反馈。
+
+包体优化方面，`v1.0.25`/`v1.0.26` 因包含四套 CPU 架构的 `FFmpegKitNext` 原生库导致 APK 达到约 85.5 MB。本次在 `android/app/build.gradle` 的 `defaultConfig` 中配置 `ndk { abiFilters 'arm64-v8a' }`，仅保留主流 64 位安卓手机架构，在保留完整 `.ape` 按需解码能力的前提下大幅缩减安装包体积；版本号递增至 `versionCode=28`、`versionName=1.0.27`。
+
+验证结果：`npm.cmd run check:encoding` 通过；`npm.cmd test -- --run` 7 个测试文件、72 条用例全绿（新增“搜到后添加到歌单且防重复”交互回归测试）；`npm.cmd run build` 通过。

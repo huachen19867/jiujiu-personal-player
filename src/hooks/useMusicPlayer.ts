@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNativeAudioPlayer } from '../lib/nativeBridge';
 import type { NativeAudioPlayerEvent, NativeAudioPlayerEventPayload, NativeAudioQueueItem } from '../lib/nativeBridge';
 import { getNextIndex, getPreviousIndex } from '../lib/playbackQueue';
+import { isSameSong } from '../lib/songSearch';
 import {
   AUTO_LOCAL_PLAYLIST_ID,
   AUTO_LOCAL_PLAYLIST_NAME,
@@ -609,6 +610,40 @@ export function useMusicPlayer() {
     [activePlaylistId, currentSong, songs.length],
   );
 
+  const addSongToPlaylist = useCallback(
+    (targetPlaylistId: string, song: Song): { added: boolean; reason?: 'already-in-playlist' | 'invalid-playlist' } => {
+      if (targetPlaylistId === AUTO_LOCAL_PLAYLIST_ID) {
+        return { added: false, reason: 'invalid-playlist' };
+      }
+
+      const targetPlaylist = playlistGroupsRef.current.find((playlist) => playlist.id === targetPlaylistId);
+      if (!targetPlaylist) {
+        return { added: false, reason: 'invalid-playlist' };
+      }
+
+      if (targetPlaylist.songs.some((existing) => isSameSong(existing, song))) {
+        return { added: false, reason: 'already-in-playlist' };
+      }
+
+      const clonedSong: Song = {
+        ...song,
+        id: createClonedSongId(song.id),
+      };
+
+      playlistChangedInSessionRef.current = true;
+      setPlaylistGroups((existingGroups) =>
+        ensureTrailingEmptyPlaylist(
+          existingGroups.map((playlist) =>
+            playlist.id === targetPlaylistId ? { ...playlist, songs: [...playlist.songs, clonedSong] } : playlist,
+          ),
+        ),
+      );
+
+      return { added: true };
+    },
+    [],
+  );
+
   const play = useCallback(async () => {
     if (!currentSong) {
       const queue =
@@ -761,8 +796,18 @@ export function useMusicPlayer() {
       }
 
       playlistChangedInSessionRef.current = true;
+      const retainedUrls = new Set(
+        playlistGroupsRef.current
+          .flatMap((playlist) =>
+            playlist.id === activePlaylistId
+              ? playlist.songs.filter((song) => !idsToRemove.has(song.id))
+              : playlist.songs,
+          )
+          .filter((song) => song.source !== 'android-native')
+          .map((song) => song.url),
+      );
       removedSongs
-        .filter((song) => song.source !== 'android-native')
+        .filter((song) => song.source !== 'android-native' && !retainedUrls.has(song.url))
         .forEach((song) => URL.revokeObjectURL(song.url));
       const nextSongs = songs.filter((song) => !idsToRemove.has(song.id));
       setPlaylistGroups((existingGroups) =>
@@ -816,8 +861,15 @@ export function useMusicPlayer() {
 
   const clearPlaylist = useCallback(() => {
     playlistChangedInSessionRef.current = true;
+    const retainedUrls = new Set(
+      playlistGroupsRef.current
+        .filter((playlist) => playlist.id !== activePlaylistId)
+        .flatMap((playlist) => playlist.songs)
+        .filter((song) => song.source !== 'android-native')
+        .map((song) => song.url),
+    );
     songs
-      .filter((song) => song.source !== 'android-native')
+      .filter((song) => song.source !== 'android-native' && !retainedUrls.has(song.url))
       .forEach((song) => URL.revokeObjectURL(song.url));
     setPlaylistGroups((existingGroups) =>
       ensureTrailingEmptyPlaylist(
@@ -851,6 +903,7 @@ export function useMusicPlayer() {
     errorMessage,
     rememberedSongCount,
     addSongs,
+    addSongToPlaylist,
     play,
     pause,
     togglePlay,
@@ -1098,4 +1151,14 @@ function createNativePlaybackQueueOptions(
     queueIndex: queue.findIndex((entry) => entry.songId === currentSongId),
     playbackMode: playbackMode === 'shuffle' ? 'repeat-all' : playbackMode,
   };
+}
+
+let clonedSongSequence = 0;
+
+function createClonedSongId(sourceId: string): string {
+  clonedSongSequence += 1;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${sourceId}-copy-${crypto.randomUUID()}`;
+  }
+  return `${sourceId}-copy-${Date.now()}-${clonedSongSequence}`;
 }

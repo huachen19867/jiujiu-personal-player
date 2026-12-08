@@ -112,6 +112,6 @@ jobs:
             gh release upload "${TAG_NAME}" "${APK_PATH}" --clobber
           else
             gh release create "${TAG_NAME}" "${APK_PATH}" \
-              --title "${TAG_NAME} 本地歌曲搜索" \
-              --notes "新增顶部快捷搜歌功能：默认搜索全部歌单（支持切换到仅当前歌单），按歌名/歌手/专辑实时匹配，标注所属歌单，点一下即可直接播放。"
+              --title "${TAG_NAME} 搜歌加歌单与包体瘦身" \
+              --notes "1. 搜索结果支持一键添加到指定普通歌单（自动判重、支持新建空歌单）；2. APK 仅保留主流 64 位架构（arm64-v8a），保留 APE 解码能力的同时大幅缩小安装包体积。"
           fi

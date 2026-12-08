@@ -94,3 +94,16 @@ export function searchSongs(
     hasMore: totalMatches > limit,
   };
 }
+
+export function isSameSong(a: Song, b: Song): boolean {
+  if (a.nativeUri && b.nativeUri) {
+    return a.nativeUri === b.nativeUri;
+  }
+
+  if (a.id === b.id || (a.url && b.url && a.url === b.url)) {
+    return true;
+  }
+
+  return a.name === b.name && a.size === b.size && a.type === b.type;
+}
+

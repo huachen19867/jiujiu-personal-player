@@ -199,6 +199,7 @@ function App() {
         totalSongCount={player.totalSongCount}
         onClose={() => setIsSearchOpen(false)}
         onPlaySong={player.playSongInPlaylist}
+        onAddSongToPlaylist={player.addSongToPlaylist}
       />
     </main>
   );

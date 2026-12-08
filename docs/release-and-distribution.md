@@ -25,7 +25,7 @@ cn.jiujiu.personalplayer
 
 ```text
 C:\AI\Android\jiujiu-personal-player-debug.apk
-C:\AI\Android\jiujiu-personal-player-v1.0.26-debug.apk
+C:\AI\Android\jiujiu-personal-player-v1.0.27-debug.apk
 ```
 
 本地生成命令：
@@ -36,7 +36,7 @@ npm run android:apk
 
 注意：当前是 debug 签名包，适合发给自己或朋友测试。真正上架应用商店时，需要做 release 签名，并且长期保存签名文件；签名丢了，以后就没法给同一个应用正常升级。
 
-Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增 `versionCode`。当前 `1.0.26` 使用 `versionCode=27`；如果手机浏览器缓存了旧 APK，优先下载带版本号的文件名。仓库现已接入 `.github/workflows/android-release.yml`，推送 `v*` 标签后会自动在 GitHub Actions 构建并发布 APK；注意云端 debug 签名与本地机器 debug 签名不同，首次切换安装来源时需先卸载旧版。
+Android 覆盖升级依赖同一个包名、同一套签名，并且建议递增 `versionCode`。当前 `1.0.27` 使用 `versionCode=28`，并已将原生 ABI 过滤为 `arm64-v8a` 以缩小安装包体积；如果手机浏览器缓存了旧 APK，优先下载带版本号的文件名。仓库现已接入 `.github/workflows/android-release.yml`，推送 `v*` 标签后会自动在 GitHub Actions 构建并发布 APK；注意云端 debug 签名与本地机器 debug 签名不同，首次切换安装来源时需先卸载旧版。
 
 ## 热更新判断
 

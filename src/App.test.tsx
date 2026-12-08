@@ -731,4 +731,29 @@ describe('App', () => {
     await user.click(within(dialog).getByRole('button', { name: '去全部歌单里搜一搜' }));
     expect(within(dialog).getByRole('button', { name: '播放 晴天（歌单一）' })).toBeInTheDocument();
   });
+
+  it('adds a searched song to another playlist without duplicating existing tracks', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await uploadFilesToPlaylist(user, [new File(['audio'], '晴天.mp3', { type: 'audio/mpeg' })], '歌单一');
+
+    await user.click(screen.getByRole('button', { name: '搜索歌曲' }));
+    const dialog = screen.getByRole('dialog', { name: '搜索歌曲' });
+
+    await user.type(within(dialog).getByLabelText('搜索歌名'), '晴天');
+    await user.click(within(dialog).getByRole('button', { name: '将 晴天 添加到歌单' }));
+
+    expect(within(dialog).getByRole('button', { name: '晴天 已在 歌单一' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: /自动读取本地/ })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: '添加到 歌单二' }));
+    expect(within(dialog).getByText('已将「晴天」添加到「歌单二」')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: '关闭搜索' }));
+    await user.click(screen.getByRole('button', { name: '查看 歌单二' }));
+
+    const playlist = screen.getByRole('list', { name: '播放列表' });
+    expect(within(playlist).getByText('晴天')).toBeInTheDocument();
+  });
 });
