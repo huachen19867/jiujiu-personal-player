@@ -496,6 +496,6 @@ Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经�
 
 构建与发布方面，本机未安装原脚本指向的 JDK 21 与 Android SDK，因此在 `.github/workflows/android-release.yml` 补充云端 Android 构建与 Release 发布工作流：推送 `v*` 标签后自动下载 `v1.0.25` Release 托管的 `ffmpeg-kit-next-8.1.0-maven.zip`、执行编码与单测校验、运行 `npm run android:sync` 与 `./gradlew assembleDebug`，并将 `jiujiu-personal-player-<tag>-debug.apk` 上传至对应 GitHub Release。版本号递增至 `versionCode=27`、`versionName=1.0.26`。
 
-踩坑记录：Windows 环境下开启本机 HTTP 代理（`127.0.0.1:7897`）时，Git 默认 `http.sslbackend=schannel` 访问 GitHub 可能触发 TLS 握手失败，临时加上 `-c http.sslBackend=openssl` 即可稳定拉取与推送。另外在 PowerShell 执行策略受限环境下，调用 npm 需显式使用 `npm.cmd`。
+踩坑记录：Windows 环境下开启本机 HTTP 代理（`127.0.0.1:7897`）时，Git 默认 `http.sslbackend=schannel` 访问 GitHub 可能触发 TLS 握手失败，临时加上 `-c http.sslBackend=openssl -c http.version=HTTP/1.1` 即可稳定拉取与推送。另外在 PowerShell 执行策略受限环境下，调用 npm 需显式使用 `npm.cmd`。GitHub Actions Ubuntu runner 侧排查并修复了三处跨平台坑点：直接复用 runner 预装的 `sdkmanager`（绕过旧 action 请求废弃 `tools` 包）、用 Python `zipfile` 将 `v1.0.25` 中 Windows 打包的 `ffmpeg-kit-next` zip 反斜杠路径规范为 POSIX 路径解压，以及在 `./gradlew assembleDebug` 中通过 `-Dorg.gradle.java.home="${JAVA_HOME}"` 覆盖 `android/gradle.properties` 里的 Windows 路径。
 
 验证结果：`npm.cmd run check:encoding` 通过；`npm.cmd test -- --run` 7 个测试文件、71 条用例全绿（新增 `src/lib/songSearch.test.ts` 5 条与 `src/App.test.tsx` 2 条）；`npm.cmd run build` 通过。真机上首次从本地 debug 包切换至云端 debug 包时，由于 debug 签名密钥不同，需先卸载旧版再安装新版。
