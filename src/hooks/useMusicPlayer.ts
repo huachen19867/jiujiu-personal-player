@@ -643,23 +643,35 @@ export function useMusicPlayer() {
     return play();
   }, [isPlaying, pause, play]);
 
-  const playSong = useCallback(
-    (songId: string) => {
-      const index = songs.findIndex((song) => song.id === songId);
-      if (index >= 0) {
-        if (activePlaylistId === currentPlaylistId && index === currentIndex) {
-          if (!isPlaying) {
-            return play();
-          }
-          return;
-        }
-
-        playSelectedSongRef.current = true;
-        setCurrentPlaylistId(activePlaylistId);
-        setCurrentIndex(index);
+  const playSongInPlaylist = useCallback(
+    (playlistId: string, songId: string) => {
+      const targetPlaylist = playlistGroups.find((playlist) => playlist.id === playlistId);
+      if (!targetPlaylist) {
+        return;
       }
+
+      const index = targetPlaylist.songs.findIndex((song) => song.id === songId);
+      if (index < 0) {
+        return;
+      }
+
+      if (playlistId === currentPlaylistId && index === currentIndex) {
+        if (!isPlaying) {
+          return play();
+        }
+        return;
+      }
+
+      playSelectedSongRef.current = true;
+      setCurrentPlaylistId(playlistId);
+      setCurrentIndex(index);
     },
-    [activePlaylistId, currentIndex, currentPlaylistId, isPlaying, play, songs],
+    [currentIndex, currentPlaylistId, isPlaying, play, playlistGroups],
+  );
+
+  const playSong = useCallback(
+    (songId: string) => playSongInPlaylist(activePlaylistId, songId),
+    [activePlaylistId, playSongInPlaylist],
   );
 
   const selectPlaylist = useCallback(
@@ -843,6 +855,7 @@ export function useMusicPlayer() {
     pause,
     togglePlay,
     playSong,
+    playSongInPlaylist,
     selectPlaylist,
     renamePlaylist,
     togglePlaybackPlaylist,

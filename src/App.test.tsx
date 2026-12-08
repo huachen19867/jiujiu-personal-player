@@ -692,4 +692,43 @@ describe('App', () => {
     expect(within(playlist).getByText('Blue Monday')).toBeInTheDocument();
     expect(within(playlist).getByText('Late Night')).toBeInTheDocument();
   });
+
+  it('opens search modal from header, searches across all playlists, and plays a matched song directly', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await uploadFilesToPlaylist(user, [new File(['audio'], '晴天.mp3', { type: 'audio/mpeg' })], '歌单一');
+    await uploadFilesToPlaylist(user, [new File(['audio'], '夜曲.mp3', { type: 'audio/mpeg' })], '歌单二');
+
+    await user.click(screen.getByRole('button', { name: '搜索歌曲' }));
+    const dialog = screen.getByRole('dialog', { name: '搜索歌曲' });
+    const searchInput = within(dialog).getByLabelText('搜索歌名');
+    expect(searchInput).toHaveFocus();
+
+    await user.type(searchInput, '晴天');
+    const resultButton = within(dialog).getByRole('button', { name: '播放 晴天（歌单一）' });
+    await user.click(resultButton);
+
+    expect(screen.queryByRole('dialog', { name: '搜索歌曲' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '晴天' })).toBeInTheDocument();
+  });
+
+  it('filters by active playlist when switched and allows falling back to all playlists', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await uploadFilesToPlaylist(user, [new File(['audio'], '晴天.mp3', { type: 'audio/mpeg' })], '歌单一');
+    await uploadFilesToPlaylist(user, [new File(['audio'], '夜曲.mp3', { type: 'audio/mpeg' })], '歌单二');
+
+    await user.click(screen.getByRole('button', { name: '搜索歌曲' }));
+    const dialog = screen.getByRole('dialog', { name: '搜索歌曲' });
+
+    await user.click(within(dialog).getByRole('button', { name: /仅当前歌单：歌单二/ }));
+    await user.type(within(dialog).getByLabelText('搜索歌名'), '晴天');
+
+    expect(within(dialog).getByText('没有找到和「晴天」相关的歌。')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: '去全部歌单里搜一搜' }));
+    expect(within(dialog).getByRole('button', { name: '播放 晴天（歌单一）' })).toBeInTheDocument();
+  });
 });

@@ -1,0 +1,107 @@
+name: Build and Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (optional, e.g. v1.0.26)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36 components
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Bootstrap FFmpegKitNext Android Maven repository
+        run: |
+          mkdir -p android/.ffmpeg-kit-next-maven
+          curl -fsSL -o /tmp/ffmpeg-kit-next-8.1.0-maven.zip \
+            "https://github.com/huachen19867/jiujiu-personal-player/releases/download/v1.0.25/ffmpeg-kit-next-8.1.0-maven.zip"
+          unzip -q -o /tmp/ffmpeg-kit-next-8.1.0-maven.zip -d android/.ffmpeg-kit-next-maven
+          test -f android/.ffmpeg-kit-next-maven/com/arthenica/ffmpeg-kit-next/8.1.0/ffmpeg-kit-next-8.1.0.aar
+
+      - name: Verify encoding and unit tests
+        run: |
+          npm run check:encoding
+          npm test -- --run
+
+      - name: Build web bundle and sync Capacitor Android
+        run: npm run android:sync
+
+      - name: Build Android debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+
+      - name: Prepare release APK file
+        id: apk
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            TAG_NAME="${{ inputs.tag }}"
+          else
+            TAG_NAME="dev-${GITHUB_SHA::7}"
+          fi
+          mkdir -p release-artifacts
+          APK_NAME="jiujiu-personal-player-${TAG_NAME}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/${APK_NAME}"
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=release-artifacts/${APK_NAME}" >> "$GITHUB_OUTPUT"
+          sha256sum "release-artifacts/${APK_NAME}"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.apk_name }}
+          path: ${{ steps.apk.outputs.apk_path }}
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${{ steps.apk.outputs.tag }}"
+          APK_PATH="${{ steps.apk.outputs.apk_path }}"
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" "${APK_PATH}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${APK_PATH}" \
+              --title "${TAG_NAME} 本地歌曲搜索" \
+              --notes "新增顶部快捷搜歌功能：默认搜索全部歌单（支持切换到仅当前歌单），按歌名/歌手/专辑实时匹配，标注所属歌单，点一下即可直接播放。"
+          fi

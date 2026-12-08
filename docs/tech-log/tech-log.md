@@ -485,3 +485,17 @@ Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经�
 合并到主仓库后的复验还发现一个接手边界：本地 Maven 仓库按设计被 `.gitignore` 排除，新的 checkout 若没有先放入该目录，Gradle 会明确报找不到 `com.arthenica:ffmpeg-kit-next:8.1.0`。这不是允许忽略的构建前提，因此将经验证的 Maven 仓库压缩为 Release 附件，并新增 `npm run android:bootstrap-ape`：它从固定 Release 下载、解压并校验 AAR 后才允许 Android 构建继续。二进制依赖仍不进 Git 历史；需要独立重建时保留上节 WSL/Nix 路径。
 
 第一次公开下载验证还暴露 Windows PowerShell 的默认 TLS 协商会被 GitHub 主动断开。下载脚本现在显式锁定 TLS 1.2，并在模拟全新 checkout 时成功从 Release 恢复 AAR；解压产物与构建缓存的 AAR 均为 `39,254,968` bytes、SHA256 `02D504FC4802368E2AE34CAA4752128DDA5CAF3E8352DBBC1FA7B1573A7DA642`。以后若 Release 下载地址或依赖版本变更，必须同时更新脚本、Release 附件和本节记录，不能只改其中一处。
+
+# 2026-12-08 技术日志
+
+## v1.0.26：跨歌单快捷搜歌与 GitHub Actions 自动出包
+
+本轮针对“想听哪首歌直接搜歌名”的高频使用场景，新增本地歌曲搜索功能。入口保持首屏简洁，仅在顶部栏右侧新增搜索图标按钮，点击后弹出搜索层并自动聚焦输入框；支持按歌名、歌手、专辑名大小写不敏感匹配以及空格多关键词分词，并按精确匹配/前缀匹配/包含匹配排序。默认搜索全部歌单（每条结果标注所属歌单名称），同时支持一键切换到“仅当前歌单”，在当前歌单搜不到时提供一键改搜全部歌单的兜底按钮。
+
+播放联动方面，在 `useMusicPlayer` 中抽出 `playSongInPlaylist(playlistId, songId)`，`playSong(songId)` 复用同一实现，确保在搜索弹窗中点击其他歌单的歌曲时能直接切歌并立即播放，同时不打乱原有 Media3 原生队列与播放范围逻辑。为兼容数千首歌的大歌库，搜索层使用 `useDeferredValue` 避免输入卡顿，并将单次渲染上限控制在 150 条且提示总命中数。
+
+构建与发布方面，本机未安装原脚本指向的 JDK 21 与 Android SDK，因此在 `.github/workflows/android-release.yml` 补充云端 Android 构建与 Release 发布工作流：推送 `v*` 标签后自动下载 `v1.0.25` Release 托管的 `ffmpeg-kit-next-8.1.0-maven.zip`、执行编码与单测校验、运行 `npm run android:sync` 与 `./gradlew assembleDebug`，并将 `jiujiu-personal-player-<tag>-debug.apk` 上传至对应 GitHub Release。版本号递增至 `versionCode=27`、`versionName=1.0.26`。
+
+踩坑记录：Windows 环境下开启本机 HTTP 代理（`127.0.0.1:7897`）时，Git 默认 `http.sslbackend=schannel` 访问 GitHub 可能触发 TLS 握手失败，临时加上 `-c http.sslBackend=openssl` 即可稳定拉取与推送。另外在 PowerShell 执行策略受限环境下，调用 npm 需显式使用 `npm.cmd`。
+
+验证结果：`npm.cmd run check:encoding` 通过；`npm.cmd test -- --run` 7 个测试文件、71 条用例全绿（新增 `src/lib/songSearch.test.ts` 5 条与 `src/App.test.tsx` 2 条）；`npm.cmd run build` 通过。真机上首次从本地 debug 包切换至云端 debug 包时，由于 debug 签名密钥不同，需先卸载旧版再安装新版。

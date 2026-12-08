@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Search } from 'lucide-react';
 import { NowPlaying } from './components/NowPlaying';
 import { Playlist } from './components/Playlist';
 import { PlaylistSwitcher } from './components/PlaylistSwitcher';
 import { ProfilePanel } from './components/ProfilePanel';
+import { SongSearchModal } from './components/SongSearchModal';
 import { TransportControls } from './components/TransportControls';
 import { APP_BRAND } from './config/brand';
 import { useMusicPlayer } from './hooks/useMusicPlayer';
@@ -17,6 +19,7 @@ import './styles.css';
 function App() {
   const player = useMusicPlayer();
   const [notice, setNotice] = useState<string | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const nativeMusicPicker = getNativeMusicPicker();
   const nativeAudioImportSupported = Boolean(nativeMusicPicker);
   const nativeFolderImportSupported = Boolean(nativeMusicPicker?.pickAudioFolder);
@@ -112,7 +115,19 @@ function App() {
             <p className="site-kicker">LOCAL PLAYER</p>
             <div className="site-title">{APP_BRAND.displayName}</div>
           </div>
-          <p className="site-status">{player.totalSongCount ? `${player.totalSongCount} 首歌` : '本地歌单'}</p>
+          <div className="site-header-meta">
+            <p className="site-status">{player.totalSongCount ? `${player.totalSongCount} 首歌` : '本地歌单'}</p>
+            <button
+              className="header-search-button"
+              type="button"
+              aria-label="搜索歌曲"
+              aria-haspopup="dialog"
+              aria-expanded={isSearchOpen}
+              onClick={() => setIsSearchOpen(true)}
+            >
+              <Search aria-hidden="true" size={18} />
+            </button>
+          </div>
         </header>
 
         <div className="player-layout">
@@ -174,6 +189,17 @@ function App() {
           </div>
         </div>
       </div>
+      <SongSearchModal
+        isOpen={isSearchOpen}
+        playlists={player.playlistGroups}
+        activePlaylistId={player.activePlaylistId}
+        activePlaylistName={player.activePlaylistName}
+        currentSongId={player.currentSong?.id ?? null}
+        isPlaying={player.isPlaying}
+        totalSongCount={player.totalSongCount}
+        onClose={() => setIsSearchOpen(false)}
+        onPlaySong={player.playSongInPlaylist}
+      />
     </main>
   );
 }
