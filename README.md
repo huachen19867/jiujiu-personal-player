@@ -70,9 +70,9 @@ npm run android:apk
 调试 APK 会复制到：
 
 - `C:\AI\Android\jiujiu-personal-player-debug.apk`
-- `C:\AI\Android\jiujiu-personal-player-v1.0.27-debug.apk`
+- `C:\AI\Android\jiujiu-personal-player-v1.0.28-debug.apk`
 
-最新测试包也可从 [GitHub Release v1.0.27](https://github.com/huachen19867/jiujiu-personal-player/releases/tag/v1.0.27) 下载。
+最新测试包也可从 [GitHub Release v1.0.28](https://github.com/huachen19867/jiujiu-personal-player/releases/tag/v1.0.28) 下载。
 
 ## 编码和提交
 

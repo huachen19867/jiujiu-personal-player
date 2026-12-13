@@ -112,6 +112,6 @@ jobs:
             gh release upload "${TAG_NAME}" "${APK_PATH}" --clobber
           else
             gh release create "${TAG_NAME}" "${APK_PATH}" \
-              --title "${TAG_NAME} 搜歌加歌单与包体瘦身" \
-              --notes "1. 搜索结果支持一键添加到指定普通歌单（自动判重、支持新建空歌单）；2. APK 仅保留主流 64 位架构（arm64-v8a），保留 APE 解码能力的同时大幅缩小安装包体积。"
+              --title "${TAG_NAME} 修复首次点击播放失败" \
+              --notes "修复 Android 启动恢复和歌曲加载期间首次点击播放可能误报格式不支持的问题。加载完成后会自动执行本次播放请求。"
           fi

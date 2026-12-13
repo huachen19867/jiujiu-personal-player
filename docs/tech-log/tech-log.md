@@ -507,3 +507,9 @@ Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经�
 包体优化方面，`v1.0.25`/`v1.0.26` 因包含四套 CPU 架构的 `FFmpegKitNext` 原生库导致 APK 达到约 85.5 MB。本次在 `android/app/build.gradle` 的 `defaultConfig` 中配置 `ndk { abiFilters 'arm64-v8a' }`，仅保留主流 64 位安卓手机架构，在保留完整 `.ape` 按需解码能力的前提下大幅缩减安装包体积；版本号递增至 `versionCode=28`、`versionName=1.0.27`。
 
 验证结果：`npm.cmd run check:encoding` 通过；`npm.cmd test -- --run` 7 个测试文件、72 条用例全绿（新增“搜到后添加到歌单且防重复”交互回归测试）；`npm.cmd run build` 通过。
+
+## v1.0.28（2026-12-13）首次点击播放
+
+Android 恢复状态与装载队列时，界面可能已显示曲目，直接调用 play 会遇到空队列并误报编码不支持。现在按歌曲 ID 暂存播放意图，恢复已有曲目或加载完成后执行一次，暂停、切歌或加载失效时避免旧请求抢播。加载失败后可重新装载。版本码 29。
+
+延迟 getState 和 load 的两条回归测试在修复前均失败，修复后 7 个文件共 74 条测试通过，前端构建通过。尚未用手机上的 4121 首歌库验证。

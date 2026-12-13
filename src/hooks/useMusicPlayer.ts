@@ -70,6 +70,9 @@ export function useMusicPlayer() {
   const playSelectedSongRef = useRef(false);
   const shuffledPlaybackQueueRef = useRef<PlaybackQueueEntry[] | null>(null);
   const nativePlaybackQueueRef = useRef<PlaybackQueueEntry[]>([]);
+  const pendingNativePlay = useRef<string | null>(null);
+  const nativeLoading = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const nativeLoadedSongIdRef = useRef<string | null>(null);
 
   const activePlaylist = useMemo(
@@ -159,6 +162,7 @@ export function useMusicPlayer() {
       return;
     }
 
+    if (pendingNativePlay.current !== currentSong?.id) pendingNativePlay.current = null;
     if (!currentSong) {
       audio.pause();
       audio.src = '';
@@ -179,9 +183,32 @@ export function useMusicPlayer() {
       audio.src = '';
       setErrorMessage(null);
 
+      let canceled = false;
+      const startPendingPlayback = async () => {
+        if (pendingNativePlay.current !== currentSong.id) return;
+        pendingNativePlay.current = null;
+        await nativeAudioPlayer.play();
+        if (!canceled) setIsPlaying(true);
+      };
+      const handleFailure = () => {
+        if (canceled) return;
+        nativeLoading.current = false;
+        pendingNativePlay.current = null;
+        setIsPlaying(false);
+        setErrorMessage('歌曲加载或播放失败，请重试。');
+      };
+      const cancel = () => {
+        canceled = true;
+        nativeLoading.current = false;
+      };
       if (nativeLoadedSongIdRef.current === currentSong.id) {
-        return;
+        void startPendingPlayback().catch(handleFailure);
+        return cancel;
       }
+
+      nativeLoadedSongIdRef.current = null;
+      nativeLoading.current = true;
+      if (shouldPlay) pendingNativePlay.current = currentSong.id;
 
       setCurrentTime(0);
       setDuration(currentSong.duration ?? 0);
@@ -207,21 +234,14 @@ export function useMusicPlayer() {
           ...nativeQueue,
         })
         .then((state) => {
+          if (canceled) return;
+          nativeLoading.current = false;
           nativeLoadedSongIdRef.current = currentSong.id;
           setDuration(state.duration ?? currentSong.duration ?? 0);
-          if (!shouldPlay) {
-            return undefined;
-          }
-
-          return nativeAudioPlayer.play().then(() => {
-            setIsPlaying(true);
-          });
+          return startPendingPlayback();
         })
-        .catch(() => {
-          setIsPlaying(false);
-          setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
-        });
-      return;
+        .catch(handleFailure);
+      return cancel;
     }
 
     void nativeAudioPlayer?.pause();
@@ -243,7 +263,7 @@ export function useMusicPlayer() {
           setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
         });
     }
-  }, [audio, currentSong, currentPlaylist?.name, nativeAudioPlayer, nativeHydrated]);
+  }, [audio, currentSong, currentPlaylist?.name, nativeAudioPlayer, nativeHydrated, loadAttempt]);
 
   useEffect(() => {
     if (!nativeAudioPlayer?.setQueue || !nativeHydrated) {
@@ -272,6 +292,7 @@ export function useMusicPlayer() {
   ]);
 
   const pause = useCallback(() => {
+    pendingNativePlay.current = null;
     audio.pause();
     if (currentSongRef.current?.nativeUri && nativeAudioPlayer) {
       void nativeAudioPlayer.pause();
@@ -654,6 +675,12 @@ export function useMusicPlayer() {
 
     try {
       if (currentSong.nativeUri && nativeAudioPlayer) {
+        if (!nativeHydrated || nativeLoading.current || nativeLoadedSongIdRef.current !== currentSong.id) {
+          pendingNativePlay.current = currentSong.id;
+          setErrorMessage(null);
+          if (nativeHydrated && !nativeLoading.current) setLoadAttempt((attempt) => attempt + 1);
+          return;
+        }
         await nativeAudioPlayer.play();
         setIsPlaying(true);
         setErrorMessage(null);
@@ -667,7 +694,7 @@ export function useMusicPlayer() {
       setIsPlaying(false);
       setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
     }
-  }, [audio, currentSong, getEffectivePlaybackQueueFromRefs, getPlaybackQueueFromRefs, moveToQueueEntry, nativeAudioPlayer]);
+  }, [audio, currentSong, getEffectivePlaybackQueueFromRefs, getPlaybackQueueFromRefs, moveToQueueEntry, nativeAudioPlayer, nativeHydrated]);
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {

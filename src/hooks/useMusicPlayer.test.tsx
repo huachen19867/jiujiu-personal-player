@@ -229,6 +229,37 @@ describe('useMusicPlayer', () => {
     expect(result.current.isPlaying).toBe(true);
   });
 
+  it.each(['startup', 'load'])('queues the first play during Android %s', async (phase) => {
+    let ready!: () => void;
+    let loaded!: () => void;
+    const player = {
+      getState: () => new Promise((resolve) => {
+        ready = () => resolve({ currentTime: 0, duration: 0, isPlaying: false });
+      }),
+      load: vi.fn(() => new Promise((resolve) => {
+        loaded = () => resolve({ duration: 199 });
+      })),
+      play: vi.fn().mockResolvedValue(undefined),
+      pause: vi.fn(),
+      setVolume: vi.fn(),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: player } },
+    });
+    const { result } = renderHook(() => useMusicPlayer());
+    act(() => result.current.addSongs([makeNativeSong('first')]));
+    if (phase === 'load') await act(async () => ready());
+    await act(async () => { await result.current.togglePlay(); });
+    if (phase === 'startup') await act(async () => ready());
+    expect(player.load).toHaveBeenCalledTimes(1);
+    expect(player.play).not.toHaveBeenCalled();
+    await act(async () => loaded());
+    expect(player.play).toHaveBeenCalledTimes(1);
+    expect(result.current.isPlaying).toBe(true);
+    expect(result.current.errorMessage).toBeNull();
+  });
+
   it('uses the native audio player for Android content URI songs', async () => {
     const nativePlayer = {
       load: vi.fn().mockResolvedValue({ duration: 199 }),
