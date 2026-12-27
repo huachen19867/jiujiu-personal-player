@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>花音 · 三屏对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#e9e7e3;color:#282725;font:14px "Microsoft YaHei",sans-serif}
+main{display:flex;gap:3vw;padding:0 0 2vh}
+section{width:calc(390px * var(--k));height:calc(844px * var(--k));position:relative;border-radius:calc(28px * var(--k));overflow:hidden;box-shadow:0 18px 28px -14px #382a203d,0 1px 2px #14131e30}
+iframe{display:block;width:390px;height:844px;transform:scale(var(--k));transform-origin:top left;border:0;background:#fff}
+a{text-decoration:none;color:inherit;display:flex;align-items:center;gap:12px;height:8vh;justify-content:space-between;font-size:clamp(13px,1.15vw,20px)}
+a b{font:italic bold 1.3em Georgia}
+a span{margin-right:auto;font-weight:600;letter-spacing:.1em}
+a svg{width:1em;height:1em}
+a:hover{color:#a14025}
+@media(max-width:760px){main{flex-direction:column;padding-bottom:30px;gap:16px}a{height:60px;font-size:16px}}
+</style>
+</head>
+<body>
+<main></main>
+<script>
+function fit(){
+  const k=innerWidth<=760?Math.min(1,(innerWidth-30)/390):Math.min(1.3,(innerHeight*.866)/844,innerWidth*.29/390)
+  document.documentElement.style.setProperty('--k',k)
+}
+fit()
+window.addEventListener('resize',fit)
+const titles=['雪夜放映室','唱片手帖','蓝调频率']
+document.querySelector('main').innerHTML=titles.map((title,i)=>{
+  const key='ABC'[i]
+  const url='index.html#'+key
+  return `<article><a href="${url}" title="打开${title}"><b>${key}</b><span>${title}</span><svg viewBox="0 0 16 16"><path d="M2 14L14 2M3 2H14V13" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></a><section><iframe title="${title}" src="${url}"></iframe></section></article>`
+}).join('')
+</script>
+</body>
+</html>

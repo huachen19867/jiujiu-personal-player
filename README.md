@@ -8,6 +8,8 @@
 
 ![本地音乐与歌单](docs/preview/glass-library.jpg)
 
+想看看另外三种布局，可以先看[手机三屏对照](docs/preview/studio/compare.jpg)，或看桌面版的[雪夜放映室](docs/preview/studio/a.jpg)、[唱片手帖](docs/preview/studio/b.jpg)和[蓝调频率](docs/preview/studio/c.jpg)。解压完整 ZIP 后，双击 [docs/preview/studio/index.html](docs/preview/studio/index.html) 体验交互，按 1、2、3 切换方案。[三屏对照页](docs/preview/studio/compare.html) 可同时操作三个独立样稿。样稿中的电台和播客为静音演示，可选择本地音频试听，刷新后不保留文件和收藏。根目录仍为正式播放器。
+
 在「本地音乐」点「选择文件夹」可一次导入多个子目录，也可以直接选文件。网页版在当前歌单内按相对路径（没有路径时用文件名）、大小和修改时间跳过重复文件，不比对音频内容。刷新网页后，浏览器可能要求重新选择文件或文件夹。
 
 拖入音频和同名的 `.lrc` 文件，点「歌词」进入沉浸播放页。点带时间标记的歌词可以跳到对应位置。外部歌词只在本次打开时保留。歌单里的红心可收藏歌曲，旁边的插播按钮把它排到下一首。清空歌单的入口在「多选」中，需要再次确认。
