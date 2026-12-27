@@ -229,6 +229,101 @@ describe('useMusicPlayer', () => {
     expect(result.current.isPlaying).toBe(true);
   });
 
+  it('yields to radio during browser startup, preserves position and reclaims focus on selection', async () => {
+    const stopRadio = vi.fn();
+    const { result } = renderHook(() => useMusicPlayer(stopRadio));
+    const audio = audioInstances[0];
+    act(() => result.current.addSongs([makeSong('one'), makeSong('two')]));
+    act(() => result.current.next());
+    expect(stopRadio).not.toHaveBeenCalled();
+
+    let finish!: () => void;
+    audio.play.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    act(() => {
+      result.current.seek(42);
+      void result.current.play();
+      result.current.pause();
+    });
+    expect(stopRadio).toHaveBeenCalledBefore(audio.play);
+    await act(async () => finish());
+    act(() => audio.dispatch('ended'));
+    expect(result.current.isPlaying).toBe(false);
+    expect(result.current.currentTime).toBe(42);
+    expect(result.current.currentSong?.id).toBe('two');
+    expect(stopRadio).toHaveBeenCalledTimes(1);
+
+    await act(async () => { result.current.playSong('one'); });
+    expect(stopRadio).toHaveBeenCalledTimes(2);
+    expect(result.current.isPlaying).toBe(true);
+  });
+
+  it.each(['startup', 'load', 'play'])('cancels local Android %s when radio takes over', async (phase) => {
+    let ready!: () => void;
+    let loaded!: () => void;
+    let started!: () => void;
+    const player = {
+      getState: () => new Promise((resolve) => {
+        ready = () => resolve({ currentTime: 0, duration: 0, isPlaying: phase === 'startup' });
+      }),
+      load: vi.fn(() => new Promise((resolve) => { loaded = () => resolve({ duration: 199 }); })),
+      play: vi.fn(() => new Promise<void>((resolve) => { started = resolve; })),
+      pause: vi.fn().mockResolvedValue(undefined),
+      setVolume: vi.fn(),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: player } },
+    });
+    const stopRadio = vi.fn();
+    const { result } = renderHook(() => useMusicPlayer(stopRadio));
+    act(() => result.current.addSongs([makeNativeSong('first')]));
+    if (phase !== 'startup') await act(async () => ready());
+    expect(stopRadio).not.toHaveBeenCalled();
+    await act(async () => result.current.play());
+    expect(stopRadio).toHaveBeenCalledTimes(1);
+    if (phase === 'play') await act(async () => loaded());
+    await act(async () => result.current.pause());
+    expect(player.pause).toHaveBeenCalled();
+    if (phase === 'startup') await act(async () => ready());
+    if (phase === 'play') await act(async () => started());
+    else await act(async () => loaded());
+    expect(player.play).toHaveBeenCalledTimes(phase === 'play' ? 1 : 0);
+    expect(stopRadio).toHaveBeenCalledTimes(1);
+    expect(result.current.isPlaying).toBe(false);
+    expect(result.current.errorMessage).toBeNull();
+  });
+
+  it('honors an Android notification play after pause but ignores earlier progress', async () => {
+    const listeners = new Map<string, (event?: NativeAudioPlayerEventPayload) => void>();
+    const player = {
+      getState: vi.fn().mockResolvedValue({ currentTime: 0, duration: 0, isPlaying: false }),
+      load: vi.fn().mockResolvedValue({ duration: 199 }),
+      pause: vi.fn().mockResolvedValue(undefined),
+      setVolume: vi.fn(),
+      addListener: vi.fn((event: string, listener: (event?: NativeAudioPlayerEventPayload) => void) => {
+        listeners.set(event, listener);
+        return { remove: vi.fn() };
+      }),
+    };
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: player } },
+    });
+    const stopRadio = vi.fn();
+    const { result } = renderHook(() => useMusicPlayer(stopRadio));
+    await act(async () => result.current.addSongs([makeNativeSong('first')]));
+    await act(async () => {
+      result.current.pause();
+      listeners.get('play')?.();
+      listeners.get('progress')?.({ songId: 'first', currentTime: 16, isPlaying: true });
+    });
+    expect(result.current.isPlaying).toBe(false);
+    expect(stopRadio).not.toHaveBeenCalled();
+    act(() => listeners.get('play')?.());
+    expect(stopRadio).toHaveBeenCalledTimes(1);
+    expect(result.current.isPlaying).toBe(true);
+  });
+
   it.each(['startup', 'load'])('queues the first play during Android %s', async (phase) => {
     let ready!: () => void;
     let loaded!: () => void;

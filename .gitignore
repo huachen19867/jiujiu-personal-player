@@ -3,6 +3,17 @@ node_modules/
 
 # Production build
 dist/
+artifacts/
+
+# Study DJ console playback state (local only)
+/control.json
+/now_playing.json
+/history*.json
+/favorites*.json
+/recent*.json
+/localStorage/
+__pycache__/
+*.py[cod]
 
 # Local dev server logs
 .vite-dev*.log

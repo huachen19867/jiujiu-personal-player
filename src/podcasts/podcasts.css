@@ -1,0 +1,115 @@
+.radio-kind, .radio-kind a, .pod-tools, .pod-tools > div, .pod-search, .pod-shows, .pod-shows button,
+.pod-feature small, .pod-feature div > div, .pod-feature a, .pod-feature button, .pod-heading,
+.pod-heading button, .pod-list li, .pod-list button, .podcast-dock > div { display:flex; align-items:center }
+.radio-kind {
+  width:fit-content; padding:4px; margin:-4px auto 21px; border-radius:32px;
+  background:var(--surface-muted); border:1px solid var(--border);
+}
+.radio-kind a {
+  justify-content:center; gap:7px; padding:8px 28px; border-radius:28px;
+  font-size:14px; font-weight:600; color:var(--text-secondary);
+}
+.radio-kind a[aria-current] { color:#38271e; background:var(--accent); box-shadow:0 2px 10px #30251d20 }
+[data-theme=day] .radio-kind a[aria-current] { color:#fff }
+.podcasts { padding-bottom:60px }
+.pod-tools, .pod-heading { justify-content:space-between; gap:14px }
+.pod-tools > div { gap:24px; white-space:nowrap }
+.pod-tools button, .pod-heading button { min-height:40px; font-weight:550; color:var(--text-secondary) }
+.pod-tools button[aria-pressed=true], .pod-tools button:hover, .pod-heading button:hover,
+.pod-list a:hover, .pod-list .selected { color:var(--accent) }
+.pod-dot { display:inline-block; width:7px; height:7px; margin:0 0 6px 5px; border-radius:50%; background:var(--accent) }
+.pod-search { width:min(300px,46%); color:var(--text-secondary); padding:0 14px; gap:8px; border-radius:25px; border:1px solid var(--border); background:var(--surface) }
+.pod-search:focus-within { border-color:var(--accent); outline:none }
+.pod-search input { width:100%; min-width:0; height:40px; font-size:14px; border:0; background:none; outline:none }
+.pod-search input::-webkit-search-cancel-button { display:none }
+.pod-topics { display:flex; gap:8px; margin:12px 0 4px; flex-wrap:wrap }
+.pod-topics button { padding:6px 16px; border-radius:18px; font-size:14px; color:var(--text-secondary) }
+.pod-topics button:hover,.pod-topics button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); font-weight:600 }
+.pod-shows {
+  gap:12px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--border) transparent;
+  margin:12px 0 16px; padding:2px 0 8px;
+}
+.pod-shows button {
+  flex:0 0 max(158px,calc(20% - 10px)); min-width:0; text-align:left; padding:10px;
+  border:1px solid var(--border); border-radius:17px; position:relative; gap:12px;
+}
+.pod-shows button:focus-visible { outline-offset:-3px }
+.pod-shows button:hover,.pod-shows button[aria-pressed=true] { background:var(--accent-soft); border-color:var(--accent) }
+.pod-shows .pod-dot { position:absolute; right:5px; top:5px }
+.pod-art,.pod-play { display:grid; place-items:center; flex:none; background:var(--surface-muted); color:var(--accent) }
+.pod-art { width:54px; aspect-ratio:1; border-radius:12px; overflow:hidden }
+.pod-art img { width:100%; height:100%; object-fit:cover }
+.pod-shows button > span, .podcast-dock > div > div { min-width:0 }
+.pod-shows strong,.pod-shows small,.podcast-dock strong,.podcast-dock small {
+  display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:14px;
+}
+.pod-shows small,.podcast-dock small,.pod-list small,.pod-note,.pod-heading small {
+  color:var(--text-secondary); font-size:13px; font-weight:400; margin-top:4px;
+}
+.pod-note { padding:18px 0 }
+.pod-feature {
+  border-radius:24px; overflow:hidden; padding:30px 4%;
+  background:linear-gradient(90deg,#252834 16%,#252834fa 38%,#2528345c 63%,transparent 85%),
+    url(/radio/winter-night.webp) right 33% / 70% auto no-repeat, #252834;
+}
+[data-theme=day] .pod-feature {
+  background:linear-gradient(90deg,#f5e8dc 16%,#f5e8dcfa 38%,#f5e8dc52 65%,transparent 85%),
+    url(/radio/winter-night.webp) right 33% / 70% auto no-repeat, #f5e8dc;
+}
+.pod-feature > div { width:62% }
+.pod-feature small,.pod-feature a,.pod-feature button,.pod-heading button { gap:6px; font-size:14px }
+.pod-feature small { color:var(--accent); overflow-wrap:anywhere }
+.pod-feature h1 { font-size:clamp(23px,3vw,38px); line-height:1.34; margin:10px 0 20px; overflow-wrap:anywhere }
+.pod-feature p { font-size:15px; margin:-10px 0 18px; max-width:28em; line-height:1.6 }
+.pod-feature div > div { gap:20px }
+.pod-feature button { border-radius:24px; padding:9px 18px; background:var(--accent); color:var(--bg-page); font-weight:600 }
+.pod-feature button[aria-pressed=true] { background:var(--surface); color:var(--accent) }
+.pod-feature a:hover { color:var(--accent) }
+.pod-heading { margin:20px 0 4px }
+.pod-heading small { margin-left:5px }
+.pod-list li { border-bottom:1px solid var(--border); gap:6px }
+.pod-list button { text-align:left; gap:16px; flex:1; min-width:0; padding:16px 0 }
+.pod-list strong { font-weight:550; overflow-wrap:anywhere }
+.pod-list small { display:block }
+.pod-play { width:38px; height:38px; border-radius:50% }
+.pod-list button:hover .pod-play, .pod-list .selected .pod-play, .podcast-dock .pod-play { color:var(--bg-page); background:var(--accent) }
+.pod-list a { color:var(--text-tertiary); padding:12px }
+.podcast-dock { display:block; width:min(630px,94vw); padding:13px 18px 7px }
+.podcast-dock > div { gap:12px }
+.podcast-dock > div > div { flex:1 }
+.podcast-dock .progress-row { margin-top:4px }
+.podcast-dock select { font-size:14px; min-height:36px; color:var(--accent) }
+.podcast-dock option { background:var(--surface) }
+.podcast-dock a { color:var(--danger); text-decoration:underline }
+@media(max-width:670px) {
+  .radio-kind { margin:0 auto 15px }
+  .radio-kind a { padding:7px 23px }
+  .pod-tools { flex-wrap:wrap; gap:6px }
+  .pod-tools > div { font-size:15px }
+  .pod-search { width:100% }
+  .pod-shows { gap:9px; margin:12px 0 8px }
+  .pod-shows button { display:block; flex:0 0 76px; border-radius:14px; text-align:center; padding:6px }
+  .pod-art { width:100%; margin-bottom:6px; border-radius:10px }
+  .pod-shows strong { font-size:12px }
+  .pod-shows small { display:none }
+  .pod-feature, [data-theme=day] .pod-feature {
+    padding:22px 5%; border-radius:19px; background-size:100% 100%, cover;
+    background-position:center, 65% 26%;
+  }
+  .pod-feature > div { width:58% }
+  .pod-feature p { font-size:12px; margin:-7px 0 13px; line-height:1.55 }
+  .pod-topics { justify-content:space-between; gap:0 }
+  .pod-topics button { padding:6px clamp(7px,2vw,13px); font-size:13px }
+  .pod-feature div > div { gap:12px; flex-wrap:wrap }
+  .pod-feature button { padding:8px 12px }
+  .pod-feature h1 { font-size:21px; margin:8px 0 15px }
+  .pod-feature small, .pod-feature a, .pod-feature button { font-size:13px }
+  .pod-heading { margin:13px 0 0 }
+  .pod-heading h2 { font-size:17px }
+  .pod-list button { font-size:14px; gap:11px; padding:14px 0 }
+  .pod-list a { padding:10px 5px }
+  .pod-list small,.podcast-dock small { font-size:12px }
+  .pod-play { width:34px; height:34px }
+  .podcast-dock { padding:10px 12px 4px }
+  .podcast-dock > div { gap:8px }
+}

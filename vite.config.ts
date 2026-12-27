@@ -5,16 +5,29 @@ import { APP_BRAND } from './src/config/brand';
 
 export default defineConfig({
   plugins: [
+    // The checked-in HTML also runs without a local server. Vite and Capacitor
+    // always compile from the TypeScript source, even before portable/ exists.
+    {
+      name: 'player-source-entry',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html) {
+          return html.replace('./public/favicon.png', '/favicon.png')
+            .replace(/<!-- portable:start -->[\s\S]*?<!-- portable:end -->/,
+              '<script type="module" src="/src/main.tsx"></script>');
+        },
+      },
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.png', 'icons/app-icon-192.png', 'icons/app-icon-512.png'],
+      includeAssets: ['favicon.png', 'icons/app-icon-192.png', 'icons/app-icon-512.png', 'radio/*.{webp,svg}'],
       manifest: {
         name: APP_BRAND.displayName,
         short_name: APP_BRAND.shortName,
         description: APP_BRAND.description,
-        theme_color: '#f9fafb',
-        background_color: '#f9fafb',
+        theme_color: '#181b25',
+        background_color: '#12151d',
         display: 'standalone',
         lang: 'zh-CN',
         orientation: 'portrait',

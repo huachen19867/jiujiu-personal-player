@@ -1,0 +1,50 @@
+.track-link,.radio-shelf summary,.radio-shelf li,.linked-header,.local-lookup,
+.local-versions li,.version-play,.choose-file,.shelf-action {
+  display:flex; align-items:center; gap:9px;
+}
+.hero-detail .track-link { gap:4px; font-size:13px; flex:none; color:var(--accent-strong) }
+.hero-detail a { flex:0 1 auto }
+.hero-detail button { flex-shrink:0 }
+.hero-detail [aria-pressed=true] svg { color:var(--accent) }
+.radio-shelf {
+  margin-bottom:12px; background:var(--surface); border:1px solid var(--border); border-radius:16px;
+  padding:0 16px;
+}
+.radio-shelf summary { min-height:50px; list-style:none; font-weight:600; cursor:pointer; font-size:15px }
+.radio-shelf summary::-webkit-details-marker { display:none }
+.radio-shelf summary svg { color:var(--accent) }
+.radio-shelf summary svg:last-child { margin-left:auto }
+.radio-shelf[open] summary svg:last-child { transform:rotate(180deg) }
+.radio-shelf li,.local-versions li { border-top:1px solid var(--border); min-height:66px }
+.radio-shelf ul { max-height:40vh; overflow:auto }
+.shelf-info,.version-play { flex:1; text-align:left; min-width:0 }
+.shelf-info strong,.shelf-info small,.version-play strong,.version-play small,.linked-header small {
+  display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:14px;
+}
+.radio-shelf small,.local-versions small,.linked-header small {
+  color:var(--text-tertiary); font-weight:400; font-size:12px; margin-top:3px;
+}
+.radio-shelf li button,.local-versions li button,.linked-header button { min-height:40px; padding:5px }
+.radio-shelf li button:hover,.local-versions button:hover,.linked-header button:hover { color:var(--accent) }
+.shelf-action { color:var(--accent); white-space:nowrap; font-size:13px; gap:4px }
+.local-versions .shelf-action:disabled { opacity:1; cursor:default }
+.track-dialog {
+  padding:0; width:min(460px,92vw); max-height:86dvh; color:var(--text-primary); background:var(--surface);
+  border:1px solid var(--border); border-radius:24px; box-shadow:0 22px 80px #0003;
+}
+.track-dialog::backdrop { background:#0d101a77; backdrop-filter:blur(6px) }
+.track-panel { padding:clamp(16px,5vw,24px) }
+.linked-header { margin:13px 0 17px; justify-content:space-between; font-size:15px; overflow-wrap:anywhere }
+.linked-header div,.version-play span { min-width:0 }
+.local-lookup { padding:0 14px; border:1px solid var(--border); border-radius:15px; background:var(--bg-page) }
+.local-lookup:focus-within { border-color:var(--accent) }
+.local-lookup input { flex:1; width:0; outline:none; background:none; border:0; height:45px; font-size:16px }
+.track-hint { font-size:13px; color:var(--text-secondary); margin-top:14px; line-height:1.6 }
+.local-versions { max-height:34dvh; overflow:auto; margin-top:10px }
+.local-versions li:first-child { border:0 }
+.choose-file { height:44px; width:100%; margin-top:16px; font-size:15px }
+@media (max-width:390px) {
+  .local-versions li,.radio-shelf li { gap:2px }
+  .track-panel .shelf-action svg { display:none }
+  .track-panel .shelf-action { min-width:40px; justify-content:center }
+}

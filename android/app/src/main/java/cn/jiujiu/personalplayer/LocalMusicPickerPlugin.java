@@ -23,6 +23,9 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -59,12 +62,71 @@ public class LocalMusicPickerPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("audio/*");
-        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, !call.getBoolean("single", false));
         intent.putExtra(Intent.EXTRA_MIME_TYPES, AUDIO_MIME_TYPES);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
 
         startActivityForResult(call, intent, "pickAudioFilesResult");
+    }
+
+    // Only export an existing audio document selected or scanned by the user.
+    @PluginMethod
+    public void saveAudioCopy(PluginCall call) {
+        Uri source = Uri.parse(call.getString("uri", ""));
+        if (!ContentResolver.SCHEME_CONTENT.equals(source.getScheme())) {
+            call.reject("请选择本地音频。");
+            return;
+        }
+        folderScanExecutor.submit(() -> {
+            try {
+                String name = queryDisplayName(source);
+                String mime = queryMimeType(source, name);
+                if (!mime.startsWith("audio/") && !name.toLowerCase(Locale.ROOT).endsWith(".ape")) {
+                    call.reject("无法确认源文件为音频。");
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType(mime.isEmpty() ? "audio/ape" : mime);
+                intent.putExtra(Intent.EXTRA_TITLE, name);
+                getActivity().runOnUiThread(() -> startActivityForResult(call, intent, "saveAudioCopyResult"));
+            } catch (RuntimeException e) {
+                call.reject("无法读取源文件。", e);
+            }
+        });
+    }
+
+    @ActivityCallback
+    private void saveAudioCopyResult(PluginCall call, ActivityResult result) {
+        Uri destination = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || destination == null) {
+            JSObject response = new JSObject();
+            response.put("saved", false);
+            call.resolve(response);
+            return;
+        }
+        Uri source = Uri.parse(call.getString("uri", ""));
+        if (source.equals(destination) || !ContentResolver.SCHEME_CONTENT.equals(destination.getScheme())) {
+            call.reject("请另选保存位置。");
+            return;
+        }
+        folderScanExecutor.submit(() -> {
+            ContentResolver resolver = getContext().getContentResolver();
+            try (InputStream input = resolver.openInputStream(source);
+                 OutputStream output = resolver.openOutputStream(destination, "w")) {
+                if (input == null || output == null) throw new IOException("Audio stream unavailable");
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            } catch (IOException | RuntimeException e) {
+                call.reject("另存音频失败，请检查文件权限和可用空间。", e);
+                return;
+            }
+            JSObject response = new JSObject();
+            response.put("saved", true);
+            call.resolve(response);
+        });
     }
 
     @PluginMethod
@@ -123,8 +185,23 @@ public class LocalMusicPickerPlugin extends Plugin {
                 songs.put(toSongObject(uri));
             }
         } else if (data.getData() != null) {
-            takePersistableReadPermission(data.getData());
-            songs.put(toSongObject(data.getData()));
+            Uri uri = data.getData();
+            takePersistableReadPermission(uri);
+            if (call.getBoolean("single", false)) {
+                folderScanExecutor.submit(() -> {
+                    try {
+                        String name = queryDisplayName(uri);
+                        songs.put(toFolderSongObject(uri, name, queryMimeType(uri, name), querySize(uri)));
+                        JSObject response = new JSObject();
+                        response.put("songs", songs);
+                        call.resolve(response);
+                    } catch (RuntimeException e) {
+                        call.reject("无法读取所选音频。", e);
+                    }
+                });
+                return;
+            }
+            songs.put(toSongObject(uri));
         }
 
         JSObject payload = new JSObject();

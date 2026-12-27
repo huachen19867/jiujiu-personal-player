@@ -1,0 +1,205 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { watchSong } from './metadata';
+import { useRadio } from './useRadio';
+
+vi.mock('./metadata', () => ({ watchSong: vi.fn() }));
+
+class FakeStream {
+  static created: FakeStream[] = [];
+  src = '';
+  canPlayType = vi.fn(() => 'probably');
+  onplaying: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  play = vi.fn(async () => {});
+  pause = vi.fn();
+  load = vi.fn();
+  removeAttribute = vi.fn();
+  constructor() {
+    FakeStream.created.push(this);
+  }
+}
+
+const latest = () => FakeStream.created.at(-1)!;
+
+describe('花音电台', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    FakeStream.created = [];
+    vi.stubGlobal('Audio', FakeStream);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        throw Error('Unexpected network request');
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('keeps selection and likes without connecting on mount or when browsing', () => {
+    const before = vi.fn();
+    const { result, unmount } = renderHook(() => useRadio(before));
+    expect(result.current.stations).toHaveLength(41);
+    act(() => result.current.setCategory('中'));
+    expect(result.current.visibleStations.map((s) => s.id)).toEqual(['guofeng', 'tianlai']);
+    act(() => result.current.setTab('study'));
+    expect(result.current.visibleStations).toHaveLength(9);
+    expect(result.current.visibleStations.map((s) => s.id)).toContain('slow-focus');
+    act(() => result.current.toggleLike());
+    act(() => result.current.setTab('likes'));
+    expect(result.current.visibleStations).toEqual([result.current.current]);
+    unmount();
+    const fresh = renderHook(() => useRadio(before)).result;
+    expect(fresh.current.likes).toEqual(['peacefulpiano']);
+    expect(fresh.current.tab).toBe('study');
+    expect(FakeStream.created).toHaveLength(0);
+    expect(before).not.toHaveBeenCalled();
+  });
+
+  it('keeps the elegant queue separate from the region filter and uses the matching bitrate on retry', () => {
+    localStorage.setItem('hanane.studyMode', 'true');
+    const { result, unmount } = renderHook(() => useRadio(vi.fn()));
+    expect(result.current.tab).toBe('study');
+    act(() => result.current.setCategory('中'));
+    act(() => result.current.setTab('elegant'));
+    const queue = result.current.visibleStations;
+    expect(new Set(queue.map((s) => s.id)).size).toBe(20);
+    expect(FakeStream.created).toHaveLength(0);
+    act(() => result.current.play(queue[0]));
+    act(() => {
+      latest().onerror!();
+      vi.advanceTimersByTime(350);
+    });
+    expect(latest().src).toBe('https://ice6.somafm.com/bossa-256-mp3');
+    act(() => result.current.previous());
+    expect(result.current.current).toBe(queue.at(-1));
+    unmount();
+    const reopened = renderHook(() => useRadio(vi.fn())).result;
+    expect(reopened.current.tab).toBe('elegant');
+    expect(reopened.current.active).toBe(false);
+    act(() => reopened.current.setTab('all'));
+    expect(reopened.current.visibleStations.map((s) => s.id)).toEqual(['guofeng', 'tianlai']);
+  });
+
+  it('offers the five new stations and switches from the NTS MP3 stream to its HLS backup', () => {
+    const { result } = renderHook(() => useRadio(vi.fn()));
+    act(() => result.current.setCategory('外'));
+    const added = result.current.visibleStations.filter((s) => s.tile >= 36);
+    expect(added.map((s) => s.id)).toEqual(['paradise', 'poolside', 'meuh', 'slow-focus', 'kexp']);
+    expect(FakeStream.created).toHaveLength(0);
+    act(() => result.current.play(added[1]));
+    expect(latest().src).toMatch(/mixtape4$/);
+    act(() => {
+      latest().onerror!();
+      vi.advanceTimersByTime(350);
+    });
+    expect(latest().canPlayType).toHaveBeenCalledWith('application/vnd.apple.mpegurl');
+    expect(latest().src).toBe(added[1].backup);
+    expect(latest().src).toMatch(/hls[.]m3u8$/);
+  });
+
+  it('takes playback ownership synchronously and cancels retries when local music takes over', () => {
+    const before = vi.fn(() => expect(FakeStream.created).toHaveLength(0));
+    const { result } = renderHook(() => useRadio(before));
+    act(() => result.current.togglePlay());
+    expect(before).toHaveBeenCalledTimes(1);
+    const stale = latest().onplaying;
+    act(() => latest().onerror!());
+    expect(result.current.status).toBe('切换线路');
+    act(() => result.current.stop());
+    act(() => {
+      stale?.();
+      vi.advanceTimersByTime(120000);
+    });
+    expect(result.current.active).toBe(false);
+    expect(result.current.recent).toEqual([]);
+    expect(FakeStream.created).toHaveLength(1);
+    expect(latest().pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries on the backup and stores the live title once without restarting on tab changes', () => {
+    const { result } = renderHook(() => useRadio(vi.fn()));
+    act(() => result.current.play());
+    act(() => {
+      latest().onerror!();
+      vi.advanceTimersByTime(350);
+    });
+    expect(latest().src).toBe(result.current.current.backup);
+    act(() => latest().onplaying!());
+    const [, emit, signal] = vi.mocked(watchSong).mock.calls[0];
+    act(() => {
+      emit('Test');
+      emit('Test');
+      result.current.toggleSong();
+      result.current.setTab('study');
+    });
+    expect(result.current.songs).toEqual(result.current.recent);
+    expect(result.current.recent).toHaveLength(1);
+    expect(result.current.active).toBe(true);
+    expect(FakeStream.created).toHaveLength(2);
+    act(() => result.current.next());
+    expect(signal.aborted).toBe(true);
+    expect(result.current.current.id).toBe('peacefulpiano');
+  });
+
+  it('counts from live audio, resets the interval in place and persists it across modes', () => {
+    const { result, unmount } = renderHook(() => useRadio(vi.fn()));
+    act(() => {
+      result.current.setMode('rotate', 5);
+      result.current.play();
+    });
+    const first = result.current.current;
+    act(() => vi.advanceTimersByTime(6000));
+    expect(result.current.remainingSeconds).toBeNull();
+    act(() => latest().onplaying!());
+    act(() => vi.advanceTimersByTime(4000));
+    expect(result.current.remainingSeconds).toBe(1);
+    act(() => result.current.setMode('rotate', 3));
+    expect(result.current.remainingSeconds).toBe(3);
+    act(() => vi.advanceTimersByTime(2999));
+    expect(result.current.current).toBe(first);
+    expect(FakeStream.created).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.current).not.toBe(first);
+    act(() => result.current.setMode('shuffle'));
+    unmount();
+    const reopened = renderHook(() => useRadio(vi.fn())).result;
+    expect(reopened.current.rotationSeconds).toBe(3);
+    expect(reopened.current.mode).toBe('shuffle');
+    expect(reopened.current.active).toBe(false);
+    act(() => reopened.current.setMode('shuffle', 0));
+    expect(reopened.current.rotationSeconds).toBe(3);
+  });
+
+  it('rotates within study after 18 minutes, preserves shuffle history and stops on the timer', () => {
+    const { result } = renderHook(() => useRadio(vi.fn()));
+    act(() => {
+      result.current.setTab('study');
+      result.current.setMode('shuffle');
+      result.current.setTimer(30);
+      result.current.play();
+      latest().onplaying!();
+    });
+    const first = result.current.current;
+    expect(result.current.remainingSeconds).toBe(1080);
+    act(() => vi.advanceTimersByTime(18 * 60000));
+    expect(result.current.current).not.toBe(first);
+    expect(result.current.visibleStations).toContain(result.current.current);
+    act(() => {
+      result.current.previous();
+      latest().onplaying!();
+    });
+    expect(result.current.current).toBe(first);
+    act(() => vi.advanceTimersByTime(12 * 60000));
+    expect(result.current.status).toBe('定时结束');
+    expect(result.current.active).toBe(false);
+    expect(latest().pause).toHaveBeenCalledTimes(1);
+  });
+});

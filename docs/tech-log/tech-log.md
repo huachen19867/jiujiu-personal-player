@@ -513,3 +513,59 @@ Android JVM 单测首次暴露了 Windows 中文路径边界：测试类已经�
 Android 恢复状态与装载队列时，界面可能已显示曲目，直接调用 play 会遇到空队列并误报编码不支持。现在按歌曲 ID 暂存播放意图，恢复已有曲目或加载完成后执行一次，暂停、切歌或加载失效时避免旧请求抢播。加载失败后可重新装载。版本码 29。
 
 延迟 getState 和 load 的两条回归测试在修复前均失败，修复后 7 个文件共 74 条测试通过，前端构建通过。尚未用手机上的 4121 首歌库验证。
+
+## 2026-12-26 · 花音电台与雪夜界面预览
+
+本次在 v1.0.28 基础上开发。[本地页](../preview/jiujiu-local-390.jpg)、[电台页](../preview/jiujiu-radio-390.jpg)和[切台设置](../preview/jiujiu-interval-390.jpg)均为实际网页截图。桌面预览见 [README](../../README.md)。
+
+复用同工作区 study-dj 的 24 台站表、8 台自习队列、封面与曲名逻辑，HLS 组件及许可证位于 public/radio。电台沿用用户选定的雪夜回眸图，本地页用 imagegen 生成配套唱片机插画，两幅插画保持静止。WebP 素材进入 PWA 缓存，直播流不做离线曲库。
+
+App 通过 #local 和 #radio 导航，两套播放状态始终挂载。只有主动播放才切换音源，切换前同步撤销对方的播放请求，防止 Android 异步装载或电台重试在切走后突然恢复。空歌单仍可能有其他参与播放的歌单，因此只在整个媒体库为空时隐藏控制条。安卓 Media3 服务继续管理本地音乐，电台走 WebView，未承诺熄屏下的持续播放。
+
+随机和顺序模式读取 hanane.rotationSeconds，默认 1080 秒。开始收到 playing 事件才计时，用时间戳计算剩余秒数，修改间隔只重置当前倒计时，不重连、不清空随机历史。定时关闭和跟随时段独立。用模拟流验证延迟连接、修改为 3 秒后切台、刷新恢复和改回默认值。用本地静音 WAV 验证导航、迷你播放条和暂停进度。Edge 检查了 320、360、390 和 1400 像素布局。Vitest 共 9 个文件 87 条测试通过。
+
+本机 debug 证书与原 GitHub 安装包不同。为保护原歌单，预览包使用独立的 cn.jiujiu.personalplayer.preview 和桌面名「99新唱机·预览」。本机从项目目录运行 npm.cmd run android:sync 后执行 pwsh.exe -NoProfile -ExecutionPolicy Bypass -File .worktrees\android-local\Build.ps1。该本机脚本、SDK、Gradle 缓存均在忽略目录下，使用已有 JDK 21、Android API 36 与 FFmpegKitNext。将生成的调试包另存到 artifacts/jiujiu-huayin-preview-arm64.apk。已验签、核对包名与架构、核对 21 个网页构建文件和 APK 归档 CRC。没有在真机安装、收听外部直播或发布到 GitHub。
+
+## 2026-12-26 · 日间模式和电台收藏
+
+[日间主题](../preview/jiujiu-day-radio.jpg)沿用原插画，使用暖白、陶褐色，夜间仍为初始外观。主题选择写入 jiujiu.appearance，ThemeSwitch 同步网页主题色和 Capacitor SystemBars。两个入口和迷你栏切换主题时不重新装载播放器。
+
+[关联本地歌曲](../preview/jiujiu-day-library.jpg)复用 hanane.songs 星标和 songSearch 搜索，本地页只读出同一份收藏。自动拆分常见的歌手和歌名分隔符，保留版本信息，由用户选择文件并保存 localSongId。移除原歌曲后回到「找本地」状态。未提供曲名的直播可保存带 timeOnly 的时间标记。音频仍由本地歌单管理，星标不复制直播。用户可用单文件选择器导入已有音频并关联。浏览器只导出用户选择的 File，安卓限定 content URI 并用 ACTION_CREATE_DOCUMENT 选择副本位置。未引入音乐下载站、网络转存或录音功能。
+
+Edge 使用模拟曲名和静音 WAV 走通跨页星标、切换主题与刷新、导入关联、回到本地播放、另存并逐字节比较，预览中“冬日来信”为测试名称。9 个文件 88 条测试通过，追加无曲名标记后定向 4 条也通过。新版 artifacts/jiujiu-huayin-day-preview-arm64.apk 和旧预览签名及包名一致。已核实签名、归档 CRC、21 个前端文件一致、DEX 的 saveAudioCopy 和前端的「记下此刻」。未真机安装或联网试听，未实际在安卓存储提供程序上另存。网页重新加载可能要重新选择文件。未发布。
+
+
+## 2026-12-27 · 花音电台「雅」
+
+[站表](../../src/radio/stations.json)从 24 台扩到 36 台，复用 [SomaFM](https://somafm.com/channels.json)、[YourClassical](https://www.yourclassical.org/streams)、[FIP](https://www.radiofrance.fr/fip) 和 [France Musique](https://www.radiofrance.fr/francemusique) 的官方目录。新增 12 张 SVG 封面。「雅」独立轮播 20 台，首台 Bossa Beyond，另含爵士、室内乐、钢琴、古典吉他、合唱、国风、世界音乐和灵魂乐。FIP Hip-Hop 放在全部电台的「外」。自习仍为 8 台。hanane.queue 优先于旧的 hanane.studyMode，切回全部恢复中外筛选。
+
+[切台](../../src/radio/useRadio.ts)时随机历史不再混入上个分区的台。[备用线路](../../src/radio/stream.ts)只换 SomaFM 主机名，保留 256 kbps 或 128 kbps 的原始路径。无跨域响应头的 YourClassical 新台走原生音频标签。12 条新主线路的 HEAD 检查均返回 HTTP 200 和 audio/mpeg。三个 YourClassical 新台未接曲名，Piano Zen 与 FIP Hip-Hop 的曲名接口本次没有返回有效 JSON，仍可用「记下此刻」。
+
+电台定向 10 条测试通过。沿用上文的 android:sync 与独立预览构建脚本生成 artifacts/jiujiu-huayin-ya-preview-arm64.apk，已验证签名、包名、arm64、CRC、33 个网页文件一致、36 条地址和新增 SVG。未联网试听、未真机安装、未发布。
+
+
+## 2026-12-27 · 花音电台扩至 41 台
+
+[频道表](../../src/radio/stations.json)新增 [Radio Paradise Main Mix](https://radioparadise.com/listen/main-mix)、[Radio Meuh](https://www.radiomeuh.com/)、[KEXP](https://www.kexp.org/streaming-urls/) 和 [NTS 官方目录](https://www.nts.live/api/v2/mixtapes)的 Poolside、Slow Focus，均归「外」。Slow Focus 同时进入「自习」，现有 9 台。「雅」维持 20 台。每个新台配一张独立 SVG。
+
+NTS 的主线路是 MP3，备用是 HLS，按当前线路选择播放方式。KEXP 原生 AAC 160/64，使用公开 plays 接口取曲名。Radio Paradise Main Mix 使用 MP3 192/128。它与 Radio Meuh 暂用「记下此刻」。五主四备 HEAD 均为 200，未下载音乐或试听。11 条定向测试、前端构建与安卓预览构建通过，已核对独立包名、签名、归档 CRC、前端资源及 41 条主线路。产物 artifacts/jiujiu-huayin-41-preview-arm64.apk，未真机安装或发布。
+
+[灯下白](https://podcasts.apple.com/cn/podcast/id1883429226)属于分集点播。Apple 中国区目录返回 61 集，喜马拉雅 RSS 本次返回空正文，最近三期音频的单字节范围请求均返回 403。仅核查可用性，未将播客写入直播队列。
+
+
+## 2026-12-27 · 花音电台下分音乐和播客
+
+[播客界面](../../src/podcasts/PodcastView.tsx) · [目录查询](../../src/podcasts/catalog.ts) · [播放与进度](../../src/podcasts/usePodcast.ts) · [手机](../preview/jiujiu-podcasts-390.png) · [桌面](../preview/jiujiu-podcasts-day.png)
+
+一级导航仍为本地音乐和花音电台。音乐入口 #radio 保留 41 台，播客 #radio/podcasts。复用 Apple 公开 Search 和 Lookup 接口查询中国区节目及最近 100 期，支持搜索节目或主播。精选节目的 ID、封面地址与作者来自官方元数据。订阅使用 hanane.podcasts.* 本机存储，打开页面批量查更新并在未浏览节目标圆点。刷新或改选时取消旧查询。没有新增后台服务或 RSS 文本输入。
+
+切换页面仅浏览，点播才互斥切换音源。播客用独立 HTMLAudioElement，关闭时移除事件处理器，保存进度和倍速。断点在 loadedmetadata 时恢复。避免把长访谈送进 18 分钟轮播。音频不可用时提供 Apple 单集页，不代理、不下载音频。《灯下白》61 期目录可见，原站最近三期在本机返回 403。其余四档最新一期 HEAD 返回 200，未做真人声音试听。
+
+使用构建产物配合本地静态服务器在 Edge 检查了目录、真实搜索、订阅切换、日夜主题，320、390、670、760、1280 宽度无页面横向溢出。30 秒本地静音 WAV 拖到 12 秒并改为 1.5 倍，暂停并刷新后续播到 13 秒。电台与播客相关的 13 条定向测试通过。沿用独立预览签名与包名，生成 artifacts/jiujiu-huayin-podcasts-preview-arm64.apk，已验证 CRC、前端文件与构建一致、5 档节目和 41 个音乐地址。安卓真机及熄屏未测，未发布。
+
+
+## 2026-12-27 · Study DJ 合并与播客扩展
+
+主仓库保留唱机和 Study DJ 两条提交历史。旧 HTML、图集及动画的历史版本可通过提交 06644048 查看。统一入口为根目录 index.html，双击时加载 portable，Vite 构建时替换为 TSX 源码入口。构建脚本从同一份 dist 生成可在 file 协议执行的经典脚本、相对路径样式及第三方许可。Python 增强入口沿用回环端口和静态文件白名单。两个 Python 入口共用 src/radio/stations.json，不再单独维护 stations.js。旧控制与状态文件不纳入仓库。
+
+播客目录新增 18 档，共 23 档。节目和来源见[选听说明](../podcasts.md)。逐档查 Apple 中国区目录，新增节目的最新单集 HEAD 均为 HTTP 200 且 Content-Type 为音频，未逐集试听。原有《灯下白》音频源的访问限制仍存在。初次双击 HTML 时部分目录未给空来源返回跨域头，改用 Apple 公开回调接口，脚本只在隔离的无同源权限 iframe 中执行。普通网页与安卓仍走 JSON 请求。Edge 已从本地 HTML 打开 41 台和 23 档节目，检查了主题筛选、单集列表及 320 至 1200 像素页面宽度。9 个测试文件共 93 条测试通过。预览包沿用独立应用 ID，未在安卓真机试听。

@@ -1,10 +1,52 @@
-# 99新自用唱机
+# 99新自用唱机 · 花音电台
 
-很多歌手的歌，在众所周知的平台上不一定能下载或方便播放，所以肯定会有人需要一个专门播“手机本地音频”的播放器。
+[下载完整 ZIP](https://github.com/huachen19867/jiujiu-personal-player/archive/refs/heads/main.zip) · [手机界面](docs/preview/jiujiu-merged-mobile.png) · [节目目录](docs/podcasts.md)
 
-但市面上很多现成播放器要么山寨、要么粗糙、要么广告多、权限重。所以我想做一个干净、好看、手机端能用、专门播放本地歌曲的播放器。
+解压整个文件夹，用 Edge 或 Chrome 双击根目录的 [index.html](index.html)。无需安装 Node.js，也无需启动服务器。请让 `portable` 和 `public` 留在同一目录下。网页支持导入本地音乐，电台和播客需要联网。打开页面不会自动播放。
 
-这是一个自用 Android 本地音乐播放器项目。主工程使用 Vite + React + TypeScript，手机安装包由 Capacitor Android 封装；桌面网页端主要用于调试和补充适配。
+「本地音乐」和「花音电台」是两个主入口。在花音电台里切换「音乐」和「播客」，浏览页面不打断当前声音，点播另一首歌、直播或单集才会切换音源。
+
+![花音电台播客页](docs/preview/jiujiu-merged-desktop.png)
+
+## 从 Study DJ 迁移
+
+两个项目已合并到本仓库。React、直接打开的 HTML 和 Android 使用同一套界面及[电台表](src/radio/stations.json)。旧版的可选落花保留在音乐页右上角，默认关闭，人物与背景保持静止。已安装的旧 APK 不会随本次源码合并自动升级。
+
+喜欢用本地服务器时，可运行 `npm ci` 后双击 `start-player.cmd`。Windows 上也可安装 Python 3.10+ 后双击 `增强播放.cmd`，通过 127.0.0.1:18724 使用本地增强播放。浏览器按来源保存收藏和进度，换浏览器、文件路径或端口后，已有记录可能无法直接读取。不要清理旧浏览器数据。
+
+原版 Windows 命令行程序 `study_dj.py` 仍需 FFmpeg 或 imageio_ffmpeg，手动启动该脚本会立即播放。旧版 `停止听歌.cmd` 只控制命令行程序。网页请使用页面的暂停键。
+
+开发时运行 `npm run build` 会同时构建 `dist` 和可直接打开的 `portable`。修改前端或频道后请一起提交生成的 JS、CSS 和许可说明。开发服务器和安卓构建直接从 TypeScript 编译。
+
+[本地音乐](docs/preview/jiujiu-local-390.jpg) · [花音电台](docs/preview/jiujiu-radio-390.jpg) · [切台设置](docs/preview/jiujiu-interval-390.jpg) · [电脑本地页](docs/preview/jiujiu-local-1400.jpg) · [电脑电台页](docs/preview/jiujiu-radio-1400.jpg)
+
+## 日间模式与电台收藏
+
+右上角的太阳和月亮按钮切换日间、夜间模式。本地音乐和电台沿用同一份设置，下次打开会恢复。首次打开默认为夜间模式。
+
+电台提供曲名时，点歌名旁的星标即可保存曲名、电台和收听时间。迷你播放条与最近收听里也能收藏。未提供曲名的直播可以点「记下此刻」保存台名和时间，方便日后对照节目单。
+
+在「本地音乐」展开「电台收藏」，点「找本地」可搜索已导入的歌曲，试听后选择要关联的版本。也可以在直播标题旁点「本地」直接打开。文件还没进歌单时，点「导入并关联音频」选择一个已有文件。导入默认使用当前可编辑歌单，正在浏览自动扫描列表时使用第一个普通歌单。取消星标不会移除本地歌曲。
+
+星标和时间标记只保存信息，不会录制直播或下载电台歌曲。文件旁的另存按钮只复制你已导入的本地音频。安卓通过系统文件选择器另存，网页使用浏览器下载。浏览器重载后可能需要重新选择音频，安卓关联依赖文件继续存在且可读。
+
+[日间本地页](docs/preview/jiujiu-day-local.jpg) · [日间电台页](docs/preview/jiujiu-day-radio.jpg) · [桌面效果](docs/preview/jiujiu-day-desktop.jpg) · [关联示例](docs/preview/jiujiu-day-library.jpg) · [收藏示例](docs/preview/jiujiu-day-shelf.jpg)
+
+## 花音电台 · 播客
+
+[手机夜间界面](docs/preview/jiujiu-podcasts-390.png) · [桌面日间界面](docs/preview/jiujiu-podcasts-day.png)
+
+发现页精选 [23 档中文节目](docs/podcasts.md)，按科技、商业、科学、人文和成长筛选。进入「花音电台 → 播客」或打开 `/#radio/podcasts`。可按节目名、主播名搜索 Apple 播客中国区目录。选中节目后点「订阅」，即可在「我的订阅」中找到它。进入播客页或点刷新时检查更新，其他已订阅节目有新一期时显示圆点。没有系统后台推送。
+
+每档显示最近最多 100 期。点单集播放，可拖动进度、设置 0.75 至 2 倍速。进度、订阅和最近播放的单集保存在本机，重新打开后可手动续播。浏览其他页面不打断收听，音乐切台倒计时不作用于播客。播客由原始托管方提供，若无法播放，点错误提示或单集右侧箭头访问 Apple 播客单集页。搜索词和目录查询发往 Apple，封面和单集需联网，未缓存音频。
+
+## 花音电台 · 音乐
+
+打开「花音电台」后，点选电台开始收听。也可从网页的 `/#radio` 进入。首次进入不会自动连接直播。41 个频道支持中外筛选、按台名或风格搜索。Radio Paradise 的 Main Mix 和 Mellow Mix 可分别选择。「自习」含 NTS Slow Focus 等 9 台，「雅」精选 20 台，从巴萨诺瓦、爵士到室内乐、国风和世界音乐。两个分区都可以独立随机或顺序轮播。频道提供曲名时，点星标可以收藏曲目。收听记录中的播放按钮接回该台当前直播。
+
+点「手动切台」打开切台设置。选择随机播放或顺序轮换后，可以按分、秒输入间隔，默认 18 分钟。倒计时从实际开播算起，点倒计时也能修改。保存新间隔后会从当前电台重新计时。定时关闭独立设置，只作用于电台。跟随时段使用预设的时段表。
+
+电台由原 [Study DJ](https://github.com/huachen19867/study-dj) 扩展而来，[HLS 播放库许可](public/radio/hls-LICENSE.txt)随应用分发。直播需要联网，曲名取决于电台和网络条件。歌曲、播放偏好和电台历史不会上传到自建服务。安卓本地音乐使用 Media3 后台播放，电台通过 WebView 收听，后台播放和切台计时可能受系统省电策略影响。
 
 ## 主要功能
 
@@ -20,7 +62,7 @@
 ## 第一次使用
 
 1. 安装 APK 后打开 App。
-2. 点歌单卡片上的加号添加歌曲；可以选单首/多首，也可以选整个文件夹。如果本地歌曲特别多，优先进入“自动读取本地”歌单读取媒体库。
+2. 点「导入音乐」或「添加歌曲」选择歌曲。安卓也可以点歌单名旁的加号选择文件夹。曲库较大时，建议进入「自动读取本地」读取媒体库。
 3. 点歌曲左侧播放按钮开始播放。
 4. 需要分组时，切换到下一个歌单再添加歌曲。
 5. 在“当前播放”区域可以选择参与连续播放的歌单范围。
@@ -72,7 +114,7 @@ npm run android:apk
 - `C:\AI\Android\jiujiu-personal-player-debug.apk`
 - `C:\AI\Android\jiujiu-personal-player-v1.0.28-debug.apk`
 
-最新测试包也可从 [GitHub Release v1.0.28](https://github.com/huachen19867/jiujiu-personal-player/releases/tag/v1.0.28) 下载。
+合并前的历史测试包可从 [GitHub Release v1.0.28](https://github.com/huachen19867/jiujiu-personal-player/releases/tag/v1.0.28) 下载。
 
 ## 编码和提交
 

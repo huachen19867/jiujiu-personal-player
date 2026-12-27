@@ -8,7 +8,8 @@ export interface NativeMusicPickerResult {
 }
 
 export interface NativeMusicPickerPlugin {
-  pickAudioFiles: () => Promise<NativeMusicPickerResult>;
+  pickAudioFiles: (options?: { single: boolean }) => Promise<NativeMusicPickerResult>;
+  saveAudioCopy?: (options: { uri: string }) => Promise<{ saved: boolean }>;
   pickAudioFolder?: () => Promise<NativeMusicPickerResult>;
   scanAudioFiles?: () => Promise<NativeMusicPickerResult>;
 }

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<rect width="120" height="120" fill="#8cb4b2"/>
+<circle cx="75" cy="30" r="20" fill="#fff2c7"/>
+<path d="M0 42L27 25L64 58L100 31L120 43V120H0Z" fill="#54767c"/>
+<g transform="rotate(-17 60 84)">
+<path d="M-24 57H150V150H-24Z" fill="#fff6de"/>
+<path d="M0 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M0 57v32" stroke="#243347" stroke-width="10"/>
+<path d="M18 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M18 57v32" stroke="#243347" stroke-width="10"/>
+<path d="M36 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M54 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M54 57v32" stroke="#243347" stroke-width="10"/>
+<path d="M72 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M72 57v32" stroke="#243347" stroke-width="10"/>
+<path d="M90 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M90 57v32" stroke="#243347" stroke-width="10"/>
+<path d="M108 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M126 57v85" stroke="#243347" stroke-width="2"/>
+<path d="M126 57v32" stroke="#243347" stroke-width="10"/>
+</g>
+</svg>

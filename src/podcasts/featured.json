@@ -1,0 +1,209 @@
+[
+  {
+    "id": 1883429226,
+    "name": "灯下白 AI真人访谈节目",
+    "author": "吴熳Rosia",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/50/8b/49/508b49b3-1002-68d1-0e1d-7db6922f359a/mza_16768120873389801801.jpeg/100x100bb.jpg",
+    "topic": "科技",
+    "note": "从访谈里找一个能用 AI 改善的工作细节。",
+    "short": "灯下白"
+  },
+  {
+    "id": 1591595410,
+    "name": "乱翻书",
+    "author": "潘乱",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts122/v4/ea/72/29/ea722999-7d8f-bec9-4cbf-a5eb055bdc53/mza_6606904668877953006.jpg/100x100bb.jpg",
+    "topic": "商业",
+    "note": "听产品负责人怎样解释一次关键取舍。",
+    "short": "乱翻书"
+  },
+  {
+    "id": 1498541229,
+    "name": "硅谷101",
+    "author": "硅谷101",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/96/d6/82/96d682e0-e42f-d8bf-68c3-c18ff9c20c8f/mza_15727650922171364471.jpg/100x100bb.jpg",
+    "topic": "科技",
+    "note": "沿着产业链，追一项技术怎样走出实验室。",
+    "short": "硅谷101"
+  },
+  {
+    "id": 1559695855,
+    "name": "知行小酒馆",
+    "author": "有知有行",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts112/v4/b3/96/fc/b396fcc5-6e2b-d34e-8d3d-c849c43b6215/mza_4090324763067558601.jpeg/100x100bb.jpg",
+    "topic": "商业",
+    "note": "把风险、收益和自己的生活目标放在一起想。",
+    "short": "知行小酒馆"
+  },
+  {
+    "id": 1678465783,
+    "name": "硬地骇客",
+    "author": "skoowoo",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/3d/5e/ad/3d5ead5f-6abe-91b4-c45a-7c2ece83af2b/mza_1903309805976684545.png/100x100bb.jpg",
+    "topic": "成长",
+    "note": "跟着独立开发者，学怎么找到第一批用户。",
+    "short": "硬地骇客"
+  },
+  {
+    "id": 1688972924,
+    "name": "代码之外 Beyond Code",
+    "author": "Beyond Code",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/ad/4a/af/ad4aafbb-acf6-60cb-3e12-bb379f2460ac/mza_15893090513003806679.jpg/100x100bb.jpg",
+    "topic": "科技",
+    "note": "听开发者聊做项目、写代码和职业选择。",
+    "short": "代码之外"
+  },
+  {
+    "id": 1700299886,
+    "name": "42章经",
+    "author": "KaiQu",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/33/6c/3f/336c3fea-4e5a-9524-6b7d-92c1080a6db9/mza_9247514814536235437.png/100x100bb.jpg",
+    "topic": "商业",
+    "note": "从创业访谈里辨认真实需求和付费意愿。",
+    "short": "42章经"
+  },
+  {
+    "id": 852289138,
+    "name": "原来是这样 Dscience",
+    "author": "原来是这样 Dscience",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/23/6f/2f/236f2f30-cfe6-81ff-64d9-0fa01d050b60/mza_14946392187393632710.jpg/100x100bb.jpg",
+    "topic": "科学",
+    "note": "从日常现象出发，听一个假设如何被验证。",
+    "short": "原来是这样"
+  },
+  {
+    "id": 1493503146,
+    "name": "忽左忽右",
+    "author": "JustPod",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/57/ff/ae/57ffae55-7f91-adfe-b34b-e5621f6a4f75/mza_14365442965271077171.png/100x100bb.jpg",
+    "topic": "人文",
+    "note": "把新闻放回历史里，换个时间尺度看问题。",
+    "short": "忽左忽右"
+  },
+  {
+    "id": 1073852728,
+    "name": "史蒂夫说",
+    "author": "史蒂夫说",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/bd/62/9f/bd629fbf-4b92-5df2-d080-dec610526257/mza_1495365498756704259.jpg/100x100bb.jpg",
+    "topic": "成长",
+    "note": "练习分辨情绪，表达需要和界限。",
+    "short": "史蒂夫说"
+  },
+  {
+    "id": 1483157529,
+    "name": "少数派播客 SSPAI Podcast",
+    "author": "少数派",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/97/ae/51/97ae51c7-6c14-7ef7-25cd-5afb5da301c1/mza_12761857542120482563.jpg/100x100bb.jpg",
+    "topic": "科技",
+    "note": "从别人的使用习惯里挑一招，改善自己的工作流。",
+    "short": "少数派播客"
+  },
+  {
+    "id": 1088178402,
+    "name": "疯投圈",
+    "author": "黄海、Rio",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts115/v4/e8/d8/8e/e8d88ed9-b12c-b8d9-5e5d-25682f72c182/mza_4966428153200416701.png/100x100bb.jpg",
+    "topic": "商业",
+    "note": "从身边的消费品牌，拆解成本和利润。",
+    "short": "疯投圈"
+  },
+  {
+    "id": 1496117594,
+    "name": "生活漫游指南",
+    "author": "半只土豆",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts124/v4/a1/7c/84/a17c8457-674a-5aec-4cd6-7d3967a0b24d/mza_18184872868277019772.jpg/100x100bb.jpg",
+    "topic": "科学",
+    "note": "听科学家怎样解释身边那些奇怪的小事。",
+    "short": "生活漫游指南"
+  },
+  {
+    "id": 1030448996,
+    "name": "博物志",
+    "author": "小黄鱼播客",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/e4/87/c7/e487c7cf-ad46-aa2b-b430-32df80d8a9a7/mza_10621926267185433251.png/100x100bb.jpg",
+    "topic": "人文",
+    "note": "学着从一件展品读出一段历史。",
+    "short": "博物志"
+  },
+  {
+    "id": 1787093205,
+    "name": "职场人类学",
+    "author": "职场人类学实验室",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/bc/48/b3/bc48b3c0-aae9-89d4-877e-2d82374de831/mza_244737442711972086.png/100x100bb.jpg",
+    "topic": "成长",
+    "note": "听不同职业的日常，理解换工作要付出的代价。",
+    "short": "职场人类学"
+  },
+  {
+    "id": 6850948071,
+    "name": "明日公园·少数派播客",
+    "author": "少数派",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/07/7f/d8/077fd8de-3ef3-b84a-4c45-1ab03d47b5b0/mza_17606410075284333565.jpg/100x100bb.jpg",
+    "topic": "科技",
+    "note": "从设计和使用场景判断新硬件值不值得做。",
+    "short": "明日公园"
+  },
+  {
+    "id": 1584252224,
+    "name": "商业WHY酱",
+    "author": "杨轩轩轩",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/d6/64/1d/d6641d5c-e35e-8391-2590-07be0d359378/mza_14759885436106265962.png/100x100bb.jpg",
+    "topic": "商业",
+    "note": "听企业如何在技术机会和市场需求间做选择。",
+    "short": "商业WHY酱"
+  },
+  {
+    "id": 1641237048,
+    "name": "文理两开花",
+    "author": "肖小跑",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts112/v4/7b/30/c0/7b30c044-b2a0-d454-c2de-106a4ab46b6f/mza_5478736983782849241.jpg/100x100bb.jpg",
+    "topic": "人文",
+    "note": "用经济史和技术史理解今天的变化。",
+    "short": "文理两开花"
+  },
+  {
+    "id": 1493417568,
+    "name": "井户端会议",
+    "author": "番薯剥壳工作室",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts116/v4/39/8c/8b/398c8b3d-0852-7406-bc3a-cf2f2cb98072/mza_9566519173523636264.jpg/100x100bb.jpg",
+    "topic": "人文",
+    "note": "用不同地方的生活经验，检验自己的常识。",
+    "short": "井户端会议"
+  },
+  {
+    "id": 1561091832,
+    "name": "组织进化论",
+    "author": "组织进化论",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts116/v4/70/bb/ff/70bbffce-0ac3-e6ba-0212-37a27078decc/mza_16797136075481677774.jpg/100x100bb.jpg",
+    "topic": "成长",
+    "note": "学团队怎样分工、沟通和复盘。",
+    "short": "组织进化论"
+  },
+  {
+    "id": 1661644635,
+    "name": "脑放电波",
+    "author": "托马斯白",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/5c/66/fb/5c66fb2c-5d6c-cef4-2cbf-b98e48b5f076/mza_4912387890134262837.png/100x100bb.jpg",
+    "topic": "科技",
+    "note": "追问机器人和 AI 演示背后的技术难点。",
+    "short": "脑放电波"
+  },
+  {
+    "id": 1635271946,
+    "name": "高能量",
+    "author": "李翔李翔",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts116/v4/e1/99/36/e1993699-0f02-6c52-de81-8b330afd875b/mza_6028334175749054957.jpg/100x100bb.jpg",
+    "topic": "商业",
+    "note": "听管理者复盘决策，留意当时有哪些信息。",
+    "short": "高能量"
+  },
+  {
+    "id": 1200767928,
+    "name": "得意忘形",
+    "author": "VicodinXYZ",
+    "image": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/c9/11/22/c9112227-9d0f-02bb-8d24-242e8a3b1974/mza_5182228873476864380.jpg/100x100bb.jpg",
+    "topic": "成长",
+    "note": "听一场长谈，看看自己有哪些习以为常的假设。",
+    "short": "得意忘形"
+  }
+]

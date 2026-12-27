@@ -11,6 +11,7 @@ interface PlaylistSwitcherProps {
   nativeFolderImportSupported: boolean;
   nativeLibraryScanSupported: boolean;
   onFilesSelected: (files: FileList | File[]) => void;
+  onQuickImport: () => void;
   onNativeAudioImport: () => void;
   onNativeFolderImport: () => void;
   onNativeLibraryScan: () => void;
@@ -26,6 +27,7 @@ export function PlaylistSwitcher({
   nativeFolderImportSupported,
   nativeLibraryScanSupported,
   onFilesSelected,
+  onQuickImport,
   onNativeAudioImport,
   onNativeFolderImport,
   onNativeLibraryScan,
@@ -77,100 +79,104 @@ export function PlaylistSwitcher({
 
   return (
     <section className="playlist-switcher" aria-label="歌单切换" ref={rootRef}>
-      <div className="playlist-switcher-track">
-        {playlists.map((playlist) => {
-          const isActive = playlist.id === activePlaylistId;
-          const isAutoLocal = playlist.id === AUTO_LOCAL_PLAYLIST_ID;
-          const isActionOpen = playlist.id === actionPlaylistId;
-          const className = [
-            'playlist-tab',
-            isActive ? 'is-active' : '',
-            isActionOpen ? 'has-actions' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
+      <div className="library-tools">
+        <div className="playlist-switcher-track">
+          {playlists.map((playlist) => {
+            const isActive = playlist.id === activePlaylistId;
+            const isAutoLocal = playlist.id === AUTO_LOCAL_PLAYLIST_ID;
+            const isActionOpen = playlist.id === actionPlaylistId;
+            const className = ['playlist-tab', isActive ? 'is-active' : '', isActionOpen ? 'has-actions' : '']
+              .filter(Boolean)
+              .join(' ');
 
-          return (
-            <div className={className} key={playlist.id}>
-              <button
-                className="playlist-tab-main"
-                type="button"
-                aria-label={`查看 ${playlist.name}`}
-                aria-expanded={isActionOpen}
-                onClick={() => {
-                  if (!isActive) {
-                    onSelectPlaylist(playlist.id);
-                  }
-
-                  setActionPlaylistId(isActionOpen ? null : playlist.id);
-                  setImportMenuPlaylistId(null);
-                }}
-              >
-                <span>{playlist.name}</span>
-                <small>{playlist.songs.length} 首</small>
-              </button>
-
-              {isActionOpen ? (
-                isAutoLocal && nativeLibraryScanSupported ? (
-                  <button
-                    className="playlist-tab-action playlist-tab-add"
-                    type="button"
-                    aria-label="读取本机音乐"
-                    onClick={() => {
-                      setActionPlaylistId(null);
-                      setImportMenuPlaylistId(null);
-                      onNativeLibraryScan();
-                    }}
-                  >
-                    <RefreshCw aria-hidden="true" size={15} />
-                  </button>
-                ) : isAutoLocal ? null : nativeAudioImportSupported ? (
-                  <button
-                    className="playlist-tab-action playlist-tab-add"
-                    type="button"
-                    aria-label={`打开${playlist.name}导入方式`}
-                    aria-expanded={importMenuPlaylistId === playlist.id}
-                    onClick={() => setImportMenuPlaylistId((id) => (id === playlist.id ? null : playlist.id))}
-                  >
-                    <Plus aria-hidden="true" size={15} />
-                  </button>
-                ) : (
-                  <label className="playlist-tab-action playlist-tab-add">
-                    <Plus aria-hidden="true" size={15} />
-                    <input
-                      aria-label={`给${playlist.name}添加歌曲`}
-                      type="file"
-                      accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape"
-                      multiple
-                      onChange={(event) => {
-                        if (event.currentTarget.files) {
-                          onFilesSelected(event.currentTarget.files);
-                          event.currentTarget.value = '';
-                        }
-                      }}
-                    />
-                  </label>
-                )
-              ) : null}
-
-              {isActionOpen && !isAutoLocal ? (
+            return (
+              <div className={className} key={playlist.id}>
                 <button
-                  className="playlist-tab-action playlist-tab-rename"
+                  className="playlist-tab-main"
                   type="button"
-                  aria-label={`重命名 ${playlist.name}`}
+                  aria-label={`查看 ${playlist.name}`}
+                  aria-expanded={isActionOpen}
                   onClick={() => {
-                    const nextName = window.prompt('重命名歌单', playlist.name);
-                    if (nextName !== null) {
-                      onRenamePlaylist(playlist.id, nextName);
+                    if (!isActive) {
+                      onSelectPlaylist(playlist.id);
                     }
+
+                    setActionPlaylistId(isActionOpen ? null : playlist.id);
+                    setImportMenuPlaylistId(null);
                   }}
                 >
-                  <Pencil aria-hidden="true" size={13} />
+                  <span>{playlist.name}</span>
+                  <small>{playlist.songs.length} 首</small>
                 </button>
-              ) : null}
-            </div>
-          );
-        })}
+
+                {isActionOpen ? (
+                  isAutoLocal && nativeLibraryScanSupported ? (
+                    <button
+                      className="playlist-tab-action playlist-tab-add"
+                      type="button"
+                      aria-label="读取本机音乐"
+                      onClick={() => {
+                        setActionPlaylistId(null);
+                        setImportMenuPlaylistId(null);
+                        onNativeLibraryScan();
+                      }}
+                    >
+                      <RefreshCw aria-hidden="true" size={15} />
+                    </button>
+                  ) : isAutoLocal ? null : nativeAudioImportSupported ? (
+                    <button
+                      className="playlist-tab-action playlist-tab-add"
+                      type="button"
+                      aria-label={`打开${playlist.name}导入方式`}
+                      aria-expanded={importMenuPlaylistId === playlist.id}
+                      onClick={() => setImportMenuPlaylistId((id) => (id === playlist.id ? null : playlist.id))}
+                    >
+                      <Plus aria-hidden="true" size={15} />
+                    </button>
+                  ) : (
+                    <label className="playlist-tab-action playlist-tab-add">
+                      <Plus aria-hidden="true" size={15} />
+                      <input
+                        aria-label={`给${playlist.name}添加歌曲`}
+                        type="file"
+                        accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape"
+                        multiple
+                        onChange={(event) => {
+                          if (event.currentTarget.files) {
+                            onFilesSelected(event.currentTarget.files);
+                            event.currentTarget.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                  )
+                ) : null}
+
+                {isActionOpen && !isAutoLocal ? (
+                  <button
+                    className="playlist-tab-action playlist-tab-rename"
+                    type="button"
+                    aria-label={`重命名 ${playlist.name}`}
+                    onClick={() => {
+                      const nextName = window.prompt('重命名歌单', playlist.name);
+                      if (nextName !== null) {
+                        onRenamePlaylist(playlist.id, nextName);
+                      }
+                    }}
+                  >
+                    <Pencil aria-hidden="true" size={13} />
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        {activePlaylistId !== AUTO_LOCAL_PLAYLIST_ID && (
+          <button className="add-active" type="button" onClick={onQuickImport}>
+            <Plus size={16} />
+            添加歌曲
+          </button>
+        )}
       </div>
       {notice ? (
         <p className="playlist-switcher-notice" role="status">

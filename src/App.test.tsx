@@ -82,7 +82,7 @@ describe('App', () => {
     expect(screen.queryByText('微信公众号：陈化AI札记')).not.toBeInTheDocument();
     expect(screen.queryByText('个人导航')).not.toBeInTheDocument();
     expect(screen.queryByText(/\+----------------/)).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: '还没有歌' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '从一首歌开始' })).toBeInTheDocument();
     expect(
       screen
         .getByRole('region', { name: '播放控制' })
@@ -600,11 +600,11 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '播放模式：列表循环' })).toBeInTheDocument();
   });
 
-  it('switches the album center mark only while playback is active', async () => {
+  it('offers import before playback and switches the transport icon while playing', async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
 
-    expect(container.querySelector('.disc-play-mark')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '导入音乐' })).toBeInTheDocument();
     expect(container.querySelector('.disc-pause-mark')).not.toBeInTheDocument();
 
     await uploadFilesToPlaylist(user, [

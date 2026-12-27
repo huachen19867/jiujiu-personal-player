@@ -1,0 +1,208 @@
+.radio-hero::before {
+  background:
+    linear-gradient(90deg,#1e202a 0%,#23232e 27%,#23232edb 36%,#23232e6b 48%,transparent 62%),
+    url(/radio/winter-night.webp) right top / max(74%,470px) auto no-repeat;
+}
+.radio-controls { margin-top:26px }
+.radio-controls .volume-control { margin-left:6px; padding-left:16px; width:148px; border-left:1px solid #ffffff33; height:22px }
+.radio-toolbar,.radio-tabs,.radio-tabs button,.radio-tools,.radio-tools label,.station-tune,
+.station-filter,.station-like,.radio-history li,.history-live,.discovery-head,.discovery-head a,.station-text small {
+  display:flex; align-items:center;
+}
+.radio-toolbar { flex-wrap:wrap; justify-content:space-between; margin:24px 0 22px; gap:14px; border-bottom:1px solid var(--border) }
+.radio-tabs { gap:30px }
+.radio-tabs button {
+  gap:7px; white-space:nowrap; color:var(--text-secondary); font-weight:550; min-height:58px; position:relative;
+}
+.radio-tabs [aria-current],.radio-tabs button:hover,.radio-tools label:hover,.timer-set,.discovery-head a:hover { color:var(--accent) }
+.radio-tabs [aria-current]::after {
+  content:''; position:absolute; bottom:-1px; left:0; width:100%; height:2px; border-radius:2px; background:var(--accent);
+}
+.radio-tools { gap:20px; font-size:14px; color:var(--text-secondary) }
+.radio-tools label { gap:6px; position:relative; min-height:40px; white-space:nowrap }
+.radio-tools select { position:absolute; inset:0; width:100%; opacity:0 }
+.radio-tools option { background:var(--surface); color:var(--text-primary) }
+.station-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 18px }
+.station { display:flex; align-items:center; gap:3px; padding:0 5px 0 0; border-radius:14px; transition:background-color .18s }
+.station-tune { gap:15px; flex:1; min-width:0; text-align:left; min-height:84px; padding:9px }
+.station-cover {
+  display:block; width:66px; aspect-ratio:1; flex:none; border-radius:12px;
+  background-position:center; background-size:cover; background-color:var(--surface-muted);
+  box-shadow:inset 0 0 0 1px var(--border);
+}
+.station-text { display:block; min-width:0 }
+.station-text strong { display:block; font-size:16px; line-height:1.32; font-weight:600; overflow-wrap:anywhere }
+.station-text small { gap:5px; margin-top:5px; font-size:13px; color:var(--text-tertiary); letter-spacing:.02em }
+.station-text small svg { color:var(--accent) }
+.station-like { justify-content:center; width:35px; height:40px; color:#9498a6 }
+.station-like:hover,.radio-history a:hover,.radio-history button:hover { color:var(--accent) }
+.station:hover { background:#ffffff08 }
+.station.selected { background:var(--accent-soft); color:var(--accent) }
+.station.selected small { color:#cbb7ac }
+.tune-symbol { margin-left:auto; color:var(--accent) }
+.tune-symbol svg { width:16px; height:16px; fill:currentColor }
+.station-filter { padding:0 15px; gap:14px; background:var(--surface-muted); border-radius:14px; margin-bottom:18px }
+.station-filter input { min-width:0; flex:1; height:48px; border:none; background:none }
+.station-filter input:focus { outline:none }
+.station-filter:focus-within { box-shadow:0 0 0 1px var(--accent) }
+.radio-empty { margin:36px auto; text-align:center; color:var(--text-secondary); font-size:14px }
+.radio-library h2 { margin:24px 0 12px }
+.radio-history li { gap:14px; border-bottom:1px solid var(--border); padding:12px 0; color:var(--text-secondary) }
+.radio-history li > button,.radio-history li > a { padding:6px }
+.radio-history time { font-size:13px; font-variant-numeric:tabular-nums; flex-shrink:0 }
+.history-live { min-width:0; flex:1; text-align:left; gap:15px; color:var(--text-primary) }
+.history-live strong,.history-live small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.history-live .station-cover { width:50px }
+
+.discovery-head { justify-content:space-between; margin:27px 0 18px }
+.discovery-head a { font-size:14px; color:var(--text-secondary); gap:4px }
+.featured { gap:20px }
+.featured .station { padding:0; position:relative; isolation:isolate; overflow:hidden; border-radius:18px; background:var(--surface) }
+.featured .station-tune {
+  align-items:flex-end; min-height:0; aspect-ratio:1.78; gap:8px; padding:20px;
+  background:linear-gradient(0deg,#0a0c14ed,#0a0c1499 29%,transparent 80%);
+}
+.featured .station-cover { position:absolute; inset:0; width:100%; margin:auto; z-index:-1; border-radius:0; transition:filter .2s }
+.featured .station-tune:hover .station-cover { filter:brightness(1.18) }
+.featured .station-text strong { font-size:18px }
+.featured .station-text small { color:#e1dfe4 }
+.featured .tune-symbol {
+  display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:#ffffff35;
+  color:white; backdrop-filter:blur(12px); flex-shrink:0;
+}
+.featured .tune-symbol svg { width:15px; height:15px }
+.featured .tune-symbol .lucide-play { margin-left:2px }
+@media (max-width:1100px) {
+  .station-grid:not(.featured) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .radio-tabs { gap:20px }
+  .radio-tools { gap:12px; font-size:13px }
+  .featured .station-tune { padding:15px; aspect-ratio:1.53 }
+  .featured .station-text strong { font-size:16px }
+  .radio-controls .volume-control { width:116px; padding-left:12px; margin-left:0 }
+}
+@media (max-width:920px) {
+  .radio-toolbar { flex-wrap:wrap; border-bottom:0; gap:6px; margin:14px 0 }
+  .radio-tabs { width:100%; border-bottom:1px solid var(--border); gap:32px }
+  .radio-tabs button { min-height:48px }
+  .radio-tools { gap:24px }
+  .station-grid { gap:10px }
+  .station-tune { padding:8px; gap:10px }
+  .station-cover { width:54px }
+  .station-text strong { font-size:15px }
+  .station-text small { font-size:12px }
+  .station-like { width:31px }
+  .featured .station-tune { padding:13px; aspect-ratio:1.21 }
+  .featured .tune-symbol { width:29px; height:29px }
+}
+@media (max-width:800px) {
+  .station-grid:not(.featured) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .radio-controls .volume-control { width:101px; gap:4px; padding-left:8px }
+  .radio-hero::before {
+    background:linear-gradient(90deg,#1e202a 0%,#23232e 26%,#23232eca 40%,transparent 67%),
+      url(/radio/winter-night.webp) right top / max(74%,427px) auto no-repeat;
+  }
+}
+@media (max-width:670px) {
+  .radio-hero::before {
+    background:linear-gradient(0deg,#1c202c 0%,#1c202c 29%,#1c202ce6 41%,transparent 65%),
+      url(/radio/winter-night.webp) 72% top / max(100%,360px) auto no-repeat;
+  }
+  .radio-hero .hero-content { margin-top:clamp(148px,47vw,280px) }
+  .radio-controls { margin-top:14px }
+  .radio-controls .volume-control { width:clamp(77px,24vw,115px); padding:0; border:none }
+  .radio-tabs,.radio-tools { justify-content:space-between; gap:6px }
+  .radio-tabs button { font-size:14px; gap:4px }
+  .radio-tools { width:100%; font-size:12px }
+  .radio-tools label { gap:4px }
+  .radio-toolbar { margin:11px 0 8px }
+  .featured { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  .featured .station { border-radius:14px }
+  .featured .station-tune { aspect-ratio:1.4; padding:12px }
+  .featured .station-text strong { font-size:15px }
+  .featured .station-text small { font-size:11px; margin-top:3px }
+  .discovery-head { margin:19px 0 14px }
+  .discovery-head a { font-size:13px }
+  .radio-history li { gap:5px }
+  .history-live { gap:9px }
+  .history-live .station-cover { width:42px }
+  .radio-history time { font-size:11px; max-width:44px }
+  .radio-history li > button,.radio-history li > a { padding:6px 5px }
+}
+@media (max-width:540px) {
+  .station-grid:not(.featured) { gap:5px 8px }
+  .station-grid:not(.featured) .station { padding:0; position:relative; align-items:flex-start; border-radius:11px }
+  .station-grid:not(.featured) .station-tune { padding:8px; gap:9px; min-height:75px }
+  .station-grid:not(.featured) .station-cover { width:clamp(39px,11.3vw,56px); border-radius:9px }
+  .station-text strong { font-size:13px }
+  .station-text small { font-size:11px; margin-top:3px }
+  .station-grid:not(.featured) .tune-symbol { display:none }
+  .station-like { position:absolute; left:1px; bottom:0; height:27px; width:27px; border-radius:50%; background:#12151dcc }
+  .station-like svg { width:13px; height:13px }
+  .station-like[aria-pressed=false] { display:none }
+  .radio-tabs { padding:0 2px }
+}
+@media (max-width:420px) {
+  .radio-tabs button svg { display:none }
+}
+@media (max-width:375px) {
+  .radio-tools label > svg:first-child { display:none }
+  .featured .station-tune { padding:10px; aspect-ratio:1.12 }
+  .featured .station-text strong { font-size:14px }
+  .featured .tune-symbol { width:24px; height:24px }
+  .radio-controls button { width:30px }
+  .radio-controls .volume-control { width:70px }
+}
+
+.rotation-button { display:flex; align-items:center; gap:6px; min-height:40px; white-space:nowrap }
+.rotation-button:hover { color:var(--accent) }
+.rotation-dialog {
+  width:min(398px,92vw); padding:0; background:var(--surface); color:inherit;
+  border-radius:22px; border:1px solid #ffffff21; box-shadow:0 24px 90px #05091288;
+}
+.rotation-dialog::backdrop { background:#080a12aa; backdrop-filter:blur(6px) }
+.rotation-dialog form { padding:clamp(17px,5vw,25px); font-size:14px }
+.dialog-heading, .mode-options button, .duration-row, .duration-row label, .duration-presets {
+  display:flex; align-items:center; justify-content:space-between;
+}
+.dialog-heading button { color:var(--text-secondary); padding:7px }
+.mode-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:17px }
+.mode-options button { padding:12px 14px; border-radius:12px; background:var(--surface-muted); border:1px solid transparent }
+.rotation-dialog [aria-pressed=true] { color:var(--accent); background:var(--accent-soft); border-color:#ffc29466 }
+.duration-row { margin:22px 0 12px; gap:10px; white-space:nowrap }
+.duration-row span { margin-right:auto }
+.duration-row label { gap:6px }
+.duration-row input {
+  border:1px solid #ffffff33; background:var(--bg-page); border-radius:10px;
+  width:clamp(48px,15vw,64px); text-align:center; height:44px; font-size:18px; font-variant-numeric:tabular-nums;
+}
+.duration-presets { gap:4px }
+.duration-presets button { font-size:12px; color:var(--text-secondary); padding:7px; border:1px solid var(--border); border-radius:9px }
+.rotation-dialog p { color:var(--text-secondary); font-size:13px; margin:16px 0 22px }
+.rotation-dialog .primary-action { display:block; width:100%; min-height:44px; font-size:15px }
+@media (max-width:380px) {
+  .rotation-button { gap:4px }
+  .duration-presets button { padding-inline:5px }
+}
+@media (max-width:345px) {
+  .rotation-button svg:first-child { display:none }
+  .duration-presets button { font-size:11px }
+}
+
+/* The Study DJ portrait stays still. Only the optional petals move. */
+.petal-switch {
+  position:absolute; top:14px; right:14px; width:36px; height:36px; border-radius:50%;
+  display:grid; place-items:center; color:white; background:#20212b99; border:1px solid #ffffff38;
+}
+.petal-switch[aria-pressed=true] { color:#7c304d; background:#ffdeea }
+.radio-petals { position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:inherit; z-index:-1 }
+.radio-petals i {
+  position:absolute; top:0; aspect-ratio:1.85; border-radius:90% 4% 94% 10%;
+  background:linear-gradient(155deg,#fffdfb,#ffb2ca); animation:radio-fall linear infinite;
+}
+@keyframes radio-fall {
+  from { transform:translate(12px,-30px) rotate(-16deg); opacity:0 }
+  25% { opacity:.85 }
+  50% { transform:translate(-94px,175px) rotate(136deg) rotateY(236deg) }
+  to { transform:translate(-164px,460px) rotate(260deg) rotateY(465deg); opacity:0 }
+}
+@media(prefers-reduced-motion:reduce) { .radio-petals,.petal-switch { display:none } }

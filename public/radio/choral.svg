@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<rect width="120" height="120" fill="#283450"/>
+<circle cx="60" cy="41" r="32" fill="#aa7998"/>
+<circle cx="60" cy="41" r="21" fill="#f7ca94"/>
+<g transform="translate(19 19)">
+<path d="M-25 120V78A25 25 0 0 1 25 78V120Z" fill="#485378"/>
+<circle cy="41" r="12" fill="#392c49"/>
+<path fill="#ffefd2" d="M-17 68L0 76L17 68V86L0 94L-17 86Z"/>
+</g>
+<g transform="translate(60 0)">
+<path d="M-25 120V78A25 25 0 0 1 25 78V120Z" fill="#744c70"/>
+<circle cy="41" r="12" fill="#392c49"/>
+<path fill="#ffefd2" d="M-17 68L0 76L17 68V86L0 94L-17 86Z"/>
+</g>
+<g transform="translate(101 19)">
+<path d="M-25 120V78A25 25 0 0 1 25 78V120Z" fill="#485378"/>
+<circle cy="41" r="12" fill="#392c49"/>
+<path fill="#ffefd2" d="M-17 68L0 76L17 68V86L0 94L-17 86Z"/>
+</g>
+</svg>

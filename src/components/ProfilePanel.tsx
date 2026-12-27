@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ChevronDown, Copy, Github, MessageCircle, QrCode, X } from 'lucide-react';
+import { asset } from '../lib/publicAsset';
+import { useState, useEffect, useRef } from 'react';
+import { Copy, Github, MessageCircle, QrCode, X } from 'lucide-react';
 
 const GITHUB_URL = 'https://github.com/huachen19867/jiujiu-personal-player';
 const PUBLIC_ACCOUNT = '陈化AI札记';
@@ -9,6 +10,25 @@ type CopyState = 'idle' | 'copied' | 'manual';
 export function ProfilePanel() {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isFeedbackOpen) return;
+    function dismiss(event: PointerEvent) {
+      if (!panel.current?.contains(event.target as Node)) setIsFeedbackOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        if (isQrOpen) setIsQrOpen(false);
+        else setIsFeedbackOpen(false);
+      }
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [isFeedbackOpen, isQrOpen]);
   const [accountCopyState, setAccountCopyState] = useState<CopyState>('idle');
   const [githubCopyState, setGithubCopyState] = useState<CopyState>('idle');
 
@@ -24,23 +44,16 @@ export function ProfilePanel() {
   const githubCopyLabel = copyLabel(githubCopyState);
 
   return (
-    <nav className="profile-panel feedback-panel" aria-label="问题反馈">
-      <div>
-        <p className="section-kicker">FEEDBACK</p>
-        <h2>问题反馈</h2>
-      </div>
+    <nav className="feedback-panel" ref={panel} aria-label="问题反馈">
       <button
+        title="问题反馈"
         className="feedback-entry"
         type="button"
         aria-label="问题反馈"
         aria-expanded={isFeedbackOpen}
         onClick={() => setIsFeedbackOpen((open) => !open)}
       >
-        <span className="feedback-entry-main">
-          <MessageCircle aria-hidden="true" size={18} />
-          <span>问题反馈</span>
-        </span>
-        <ChevronDown aria-hidden="true" size={18} />
+        <MessageCircle aria-hidden="true" size={20} />
       </button>
       {isFeedbackOpen ? (
         <div className="feedback-detail" aria-label="问题反馈联系方式">
@@ -66,7 +79,7 @@ export function ProfilePanel() {
             aria-label="放大公众号二维码"
             onClick={() => setIsQrOpen(true)}
           >
-            <img className="feedback-qr" src="/feedback-qr.jpg" alt="陈化AI札记微信公众号二维码" />
+            <img className="feedback-qr" src={asset('/feedback-qr.jpg')} alt="陈化AI札记微信公众号二维码" />
             <span>点开二维码</span>
           </button>
           <div className="feedback-github">
@@ -92,7 +105,7 @@ export function ProfilePanel() {
           <button type="button" aria-label="关闭二维码" onClick={() => setIsQrOpen(false)}>
             <X aria-hidden="true" size={18} />
           </button>
-          <img src="/feedback-qr.jpg" alt="陈化AI札记微信公众号二维码" />
+          <img src={asset('/feedback-qr.jpg')} alt="陈化AI札记微信公众号二维码" />
           <p>长按识别二维码</p>
         </div>
       ) : null}

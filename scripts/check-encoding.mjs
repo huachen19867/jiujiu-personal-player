@@ -30,8 +30,8 @@ function isTextFile(filePath) {
   return TEXT_BASENAMES.has(base) || TEXT_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
-const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
-  .split(/\r?\n/)
+const files = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z'], { encoding: 'utf8' })
+  .split('\0')
   .filter(Boolean)
   .filter(isTextFile);
 

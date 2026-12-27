@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-portable.mjs",
     "check:encoding": "node scripts/check-encoding.mjs",
     "preview": "vite preview",
     "test": "vitest",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, ChevronDown, ChevronUp, Play, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Play, Trash2, X } from 'lucide-react';
 import type { Song } from '../types/music';
 import { formatBytes, formatDuration } from '../lib/format';
 
@@ -17,7 +17,15 @@ const VIRTUALIZE_THRESHOLD = 2500;
 const ROW_HEIGHT = 72;
 const OVERSCAN_ROWS = 8;
 
-export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRemoveSong, onRemoveSongs, onClear }: PlaylistProps) {
+export function Playlist({
+  playlistName,
+  songs,
+  currentSongId,
+  onPlaySong,
+  onRemoveSong,
+  onRemoveSongs,
+  onClear,
+}: PlaylistProps) {
   const listRef = useRef<HTMLUListElement | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<string[]>([]);
@@ -29,7 +37,9 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
   const selectedSongIdSet = useMemo(() => new Set(selectedSongIds), [selectedSongIds]);
   const shouldVirtualize = songs.length > VIRTUALIZE_THRESHOLD;
   const viewportHeight = listViewportHeightRef.current || Math.min(620, Math.max(1, songs.length) * ROW_HEIGHT);
-  const startIndex = shouldVirtualize ? Math.max(0, Math.floor(listScrollTopRef.current / ROW_HEIGHT) - OVERSCAN_ROWS) : 0;
+  const startIndex = shouldVirtualize
+    ? Math.max(0, Math.floor(listScrollTopRef.current / ROW_HEIGHT) - OVERSCAN_ROWS)
+    : 0;
   const endIndex = shouldVirtualize
     ? Math.min(songs.length, startIndex + Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN_ROWS * 2)
     : songs.length;
@@ -59,7 +69,7 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
 
     function updateViewportHeight() {
       const el = listRef.current;
-      listViewportHeightRef.current = el ? el.clientHeight : (window.innerHeight * 0.68);
+      listViewportHeightRef.current = el ? el.clientHeight : window.innerHeight * 0.68;
       forceUpdate((n) => n + 1);
     }
 
@@ -75,9 +85,11 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
     function scheduleUpdate() {
       if (pendingUpdate) return;
       pendingUpdate = true;
-      rafHandle = requestAnimationFrame(function() {
+      rafHandle = requestAnimationFrame(function () {
         pendingUpdate = false;
-        forceUpdate(function(n) { return n + 1; });
+        forceUpdate(function (n) {
+          return n + 1;
+        });
       });
     }
 
@@ -92,12 +104,12 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
 
     ul.addEventListener('scroll', handleScroll, { passive: true });
 
-    return function() {
+    return function () {
       if (observer) observer.disconnect();
       if (rafHandle !== null) cancelAnimationFrame(rafHandle);
       ul.removeEventListener('scroll', handleScroll);
     };
-  }, [shouldVirtualize]);
+  }, [shouldVirtualize, isCollapsed]);
 
   useEffect(() => {
     listScrollTopRef.current = 0;
@@ -114,9 +126,7 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
   };
 
   const toggleSongSelection = (songId: string) => {
-    setSelectedSongIds((ids) =>
-      ids.includes(songId) ? ids.filter((id) => id !== songId) : [...ids, songId],
-    );
+    setSelectedSongIds((ids) => (ids.includes(songId) ? ids.filter((id) => id !== songId) : [...ids, songId]));
   };
 
   const removeOne = (song: Song) => {
@@ -150,12 +160,13 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
 
   return (
     <section className="playlist-shell" aria-label="歌单">
-      <div className="playlist-heading">
+      <div className={songs.length ? 'playlist-heading' : 'playlist-heading visually-hidden'}>
         <div>
-          <p>PLAYLIST</p>
-          <h2>{playlistName}：{songs.length} 首歌</h2>
+          <h2 aria-label={playlistName + '：' + songs.length + ' 首歌'}>
+            歌曲列表 <small>{songs.length} 首</small>
+          </h2>
         </div>
-        <div className="playlist-actions">
+        <div className="playlist-actions" hidden={!songs.length}>
           <button
             type="button"
             aria-label={isCollapsed ? '展开歌单' : '折叠歌单'}
@@ -196,49 +207,59 @@ export function Playlist({ playlistName, songs, currentSongId, onPlaySong, onRem
                 }
               : undefined
           }
-          >
+        >
           {visibleSongs.map((song, offset) => {
             const index = startIndex + offset;
             return (
-            <li
-              className={[
-                'song-row',
-                song.id === currentSongId ? 'is-current' : '',
-                selectionMode ? 'is-selecting' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              key={song.id}
-            >
-              {selectionMode ? (
-                <label className="song-select">
-                  <input
-                    type="checkbox"
-                    aria-label={`选择 ${song.name}`}
-                    checked={selectedSongIdSet.has(song.id)}
-                    onChange={() => toggleSongSelection(song.id)}
-                  />
-                  <CheckSquare aria-hidden="true" size={16} />
-                </label>
-              ) : (
-                <button className="song-play" type="button" aria-label={`播放 ${song.name}`} onClick={() => onPlaySong(song.id)}>
-                  <Play aria-hidden="true" size={16} />
-                </button>
-              )}
-              <div className="song-main">
-                <span className="song-index">{String(index + 1).padStart(2, '0')}</span>
-                <div>
-                  <h3>{song.name}</h3>
-                  <p>
-                    {song.type || 'audio'} · {formatBytes(song.size)}
-                    {song.duration ? ` · ${formatDuration(song.duration)}` : ''}
-                  </p>
+              <li
+                className={[
+                  'song-row',
+                  song.id === currentSongId ? 'is-current' : '',
+                  selectionMode ? 'is-selecting' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                key={song.id}
+              >
+                {selectionMode ? (
+                  <label className="song-select">
+                    <input
+                      type="checkbox"
+                      aria-label={`选择 ${song.name}`}
+                      checked={selectedSongIdSet.has(song.id)}
+                      onChange={() => toggleSongSelection(song.id)}
+                    />
+                  </label>
+                ) : (
+                  <button
+                    className="song-play"
+                    type="button"
+                    aria-label={`播放 ${song.name}`}
+                    onClick={() => onPlaySong(song.id)}
+                  >
+                    <Play aria-hidden="true" size={16} />
+                  </button>
+                )}
+                <div className="song-main">
+                  <span className="song-index">{String(index + 1).padStart(2, '0')}</span>
+                  <div>
+                    <h3>{song.name}</h3>
+                    <p>
+                      {song.artist ? song.artist + ' · ' : ''}
+                      {song.type.replace('audio/', '').toUpperCase() || '音频'} · {formatBytes(song.size)}
+                      {song.duration ? ` · ${formatDuration(song.duration)}` : ''}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <button className="icon-danger" type="button" aria-label={`移除 ${song.name}`} onClick={() => removeOne(song)}>
-                {selectionMode ? <X aria-hidden="true" size={17} /> : <Trash2 aria-hidden="true" size={17} />}
-              </button>
-            </li>
+                <button
+                  className="icon-danger"
+                  type="button"
+                  aria-label={`移除 ${song.name}`}
+                  onClick={() => removeOne(song)}
+                >
+                  {selectionMode ? <X aria-hidden="true" size={17} /> : <Trash2 aria-hidden="true" size={17} />}
+                </button>
+              </li>
             );
           })}
         </ul>

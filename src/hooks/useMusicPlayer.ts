@@ -30,7 +30,7 @@ type PlaybackQueueEntry = {
   song: Song;
 };
 
-export function useMusicPlayer() {
+export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
   const savedState = useMemo(() => loadLibraryState(), []);
   const restoredLibrary = useMemo(() => restoreLibrary(savedState.playlists, savedState.activePlaylistId, savedState.currentSongId), [savedState]);
   const restoredSelectedPlaybackPlaylistIds = useMemo(
@@ -74,6 +74,21 @@ export function useMusicPlayer() {
   const nativeLoading = useRef(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const nativeLoadedSongIdRef = useRef<string | null>(null);
+  const beforePlayRef = useRef(onBeforeLocalPlay);
+  const playbackRequest = useRef(0);
+  const explicitlyPaused = useRef(false);
+  const nativePausePending = useRef<number | null>(null);
+
+  useEffect(() => {
+    beforePlayRef.current = onBeforeLocalPlay;
+  }, [onBeforeLocalPlay]);
+
+  // Claim audio before a user request can wait for hydration, loading or React effects.
+  const requestPlayback = useCallback(() => {
+    explicitlyPaused.current = false;
+    beforePlayRef.current?.();
+    return ++playbackRequest.current;
+  }, []);
 
   const activePlaylist = useMemo(
     () => playlistGroups.find((playlist) => playlist.id === activePlaylistId) ?? playlistGroups[0],
@@ -175,7 +190,7 @@ export function useMusicPlayer() {
       return;
     }
 
-    const shouldPlay = isPlaying || playSelectedSongRef.current;
+    const shouldPlay = !explicitlyPaused.current && (isPlaying || playSelectedSongRef.current);
     playSelectedSongRef.current = false;
 
     if (currentSong.nativeUri && nativeAudioPlayer) {
@@ -187,8 +202,13 @@ export function useMusicPlayer() {
       const startPendingPlayback = async () => {
         if (pendingNativePlay.current !== currentSong.id) return;
         pendingNativePlay.current = null;
-        await nativeAudioPlayer.play();
-        if (!canceled) setIsPlaying(true);
+        const request = playbackRequest.current;
+        try {
+          await nativeAudioPlayer.play();
+          if (!canceled && request === playbackRequest.current) setIsPlaying(true);
+        } catch {
+          if (request === playbackRequest.current) handleFailure();
+        }
       };
       const handleFailure = () => {
         if (canceled) return;
@@ -202,7 +222,7 @@ export function useMusicPlayer() {
         nativeLoading.current = false;
       };
       if (nativeLoadedSongIdRef.current === currentSong.id) {
-        void startPendingPlayback().catch(handleFailure);
+        void startPendingPlayback();
         return cancel;
       }
 
@@ -253,12 +273,14 @@ export function useMusicPlayer() {
     setErrorMessage(null);
 
     if (shouldPlay) {
+      const request = playbackRequest.current;
       void audio
         .play()
         .then(() => {
-          setIsPlaying(true);
+          if (request === playbackRequest.current) setIsPlaying(true);
         })
         .catch(() => {
+          if (request !== playbackRequest.current) return;
           setIsPlaying(false);
           setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
         });
@@ -292,10 +314,21 @@ export function useMusicPlayer() {
   ]);
 
   const pause = useCallback(() => {
+    const request = ++playbackRequest.current;
+    explicitlyPaused.current = true;
+    playSelectedSongRef.current = false;
     pendingNativePlay.current = null;
     audio.pause();
-    if (currentSongRef.current?.nativeUri && nativeAudioPlayer) {
-      void nativeAudioPlayer.pause();
+    if (nativeAudioPlayer) {
+      // The native service can be playing before getState() restores the current song.
+      nativePausePending.current = request;
+      void Promise.resolve(nativeAudioPlayer.pause())
+        .catch(() => {
+          if (request === playbackRequest.current) setErrorMessage('本地播放暂停失败。');
+        })
+        .finally(() => {
+          if (nativePausePending.current === request) nativePausePending.current = null;
+        });
     }
     setIsPlaying(false);
   }, [audio, nativeAudioPlayer]);
@@ -339,12 +372,13 @@ export function useMusicPlayer() {
     }
 
     if (shouldKeepPlaying) {
+      requestPlayback();
       playSelectedSongRef.current = true;
       setIsPlaying(true);
     }
     setCurrentPlaylistId(entry.playlistId);
     setCurrentIndex(entry.songIndex);
-  }, []);
+  }, [requestPlayback]);
 
   const moveByDirection = useCallback(
     (direction: 1 | -1, shouldKeepPlaying: boolean) => {
@@ -396,6 +430,7 @@ export function useMusicPlayer() {
   );
 
   const advanceAfterTrackEnd = useCallback(() => {
+    if (explicitlyPaused.current) return;
     moveByDirection(1, true);
   }, [moveByDirection]);
 
@@ -435,7 +470,7 @@ export function useMusicPlayer() {
       setDuration(state.duration);
     }
     if (typeof state.isPlaying === 'boolean') {
-      setIsPlaying(state.isPlaying);
+      setIsPlaying(state.isPlaying && !explicitlyPaused.current);
     }
 
     return true;
@@ -528,7 +563,7 @@ export function useMusicPlayer() {
         if (!trackChanged) {
           setCurrentTime(state.currentTime);
           setDuration(state.duration);
-          setIsPlaying(state.isPlaying);
+          setIsPlaying(state.isPlaying && !explicitlyPaused.current);
         }
       } catch {
         if (!canceled) {
@@ -574,9 +609,19 @@ export function useMusicPlayer() {
       syncNativeTrackState(event);
       setIsPlaying(false);
     });
-    registerListener('play', () => setIsPlaying(true));
+    const handleNativePlay = () => {
+      // Android's media notification can resume playback without a UI action.
+      if (nativePausePending.current === playbackRequest.current) return;
+      explicitlyPaused.current = false;
+      beforePlayRef.current?.();
+      setIsPlaying(true);
+    };
+    registerListener('play', handleNativePlay);
     registerListener('pause', () => setIsPlaying(false));
-    registerListener('trackChanged', syncNativeTrackState);
+    registerListener('trackChanged', (event) => {
+      if (event?.isPlaying) handleNativePlay();
+      syncNativeTrackState(event);
+    });
     registerListener('progress', syncNativeTrackState);
     registerListener('error', (event) => {
       syncNativeTrackState(event);
@@ -607,28 +652,28 @@ export function useMusicPlayer() {
   }, [audio]);
 
   const addSongs = useCallback(
-    (incomingSongs: Song[]) => {
+    (incomingSongs: Song[], targetId = activePlaylistId) => {
       if (incomingSongs.length === 0) {
         return;
       }
 
       playlistChangedInSessionRef.current = true;
-      const shouldSelectFirstIncoming = !currentSong && songs.length === 0;
+      const shouldSelectFirstIncoming = !currentSong && !playlistGroupsRef.current.find(p => p.id === targetId)?.songs.length;
       setPlaylistGroups((existingGroups) =>
         ensureTrailingEmptyPlaylist(
           existingGroups.map((playlist) =>
-            playlist.id === activePlaylistId
+            playlist.id === targetId
               ? { ...playlist, songs: [...playlist.songs, ...incomingSongs] }
               : playlist,
           ),
         ),
       );
       if (shouldSelectFirstIncoming) {
-        setCurrentPlaylistId(activePlaylistId);
+        setCurrentPlaylistId(targetId);
         setCurrentIndex(0);
       }
     },
-    [activePlaylistId, currentSong, songs.length],
+    [activePlaylistId, currentSong],
   );
 
   const addSongToPlaylist = useCallback(
@@ -673,6 +718,7 @@ export function useMusicPlayer() {
       return;
     }
 
+    const request = requestPlayback();
     try {
       if (currentSong.nativeUri && nativeAudioPlayer) {
         if (!nativeHydrated || nativeLoading.current || nativeLoadedSongIdRef.current !== currentSong.id) {
@@ -682,19 +728,18 @@ export function useMusicPlayer() {
           return;
         }
         await nativeAudioPlayer.play();
-        setIsPlaying(true);
-        setErrorMessage(null);
-        return;
+      } else {
+        await audio.play();
       }
-
-      await audio.play();
+      if (request !== playbackRequest.current) return;
       setIsPlaying(true);
       setErrorMessage(null);
     } catch {
+      if (request !== playbackRequest.current) return;
       setIsPlaying(false);
       setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
     }
-  }, [audio, currentSong, getEffectivePlaybackQueueFromRefs, getPlaybackQueueFromRefs, moveToQueueEntry, nativeAudioPlayer, nativeHydrated]);
+  }, [audio, currentSong, getEffectivePlaybackQueueFromRefs, getPlaybackQueueFromRefs, moveToQueueEntry, nativeAudioPlayer, nativeHydrated, requestPlayback]);
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {
@@ -724,11 +769,12 @@ export function useMusicPlayer() {
         return;
       }
 
+      requestPlayback();
       playSelectedSongRef.current = true;
       setCurrentPlaylistId(playlistId);
       setCurrentIndex(index);
     },
-    [currentIndex, currentPlaylistId, isPlaying, play, playlistGroups],
+    [currentIndex, currentPlaylistId, isPlaying, play, playlistGroups, requestPlayback],
   );
 
   const playSong = useCallback(

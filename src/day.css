@@ -1,0 +1,66 @@
+.theme-switch { width:38px; height:38px; display:grid; place-items:center; border-radius:50%; flex:none }
+.theme-switch:hover { background:var(--accent-soft); color:var(--accent) }
+@media (max-width:360px) {
+  .header-actions { gap:0 }
+  .header-actions :is(.theme-switch,.header-search-button,.feedback-entry) { width:34px }
+}
+:root[data-theme=day] {
+  color-scheme:light;
+  --bg-page:#fcf9f5;
+  --surface:#fffefa;
+  --surface-muted:#f5eee7;
+  --text-primary:#352e30;
+  --text-secondary:#665b58;
+  --text-tertiary:#756966;
+  --accent:#a44927;
+  --accent-strong:#8f3f23;
+  --accent-soft:#f8e7dc;
+  --border:#66341121;
+  --danger:#ad3434;
+}
+[data-theme=day] .app-shell {
+  background:radial-gradient(ellipse 63% 540px at 82% 0,#ffebd4aa,transparent),linear-gradient(#fff8ef,transparent 620px);
+}
+[data-theme=day] .header-search-button { background:#fff9 }
+[data-theme=day] .hero { background-color:#fff0df; box-shadow:0 19px 38px -24px #773c1f47 }
+[data-theme=day] .hero::after { border-color:#6d330e0e }
+[data-theme=day] .local-hero::before {
+  background-image:linear-gradient(90deg,#fff5e9 0%,#fff4e9f7 18%,#ffecdcdb 31%,transparent 59%), url(/radio/turntable.webp);
+}
+[data-theme=day] .radio-hero::before {
+  background-image:linear-gradient(90deg,#fff6ee 0%,#fff1e5 27%,#fff1e5ec 36%,#fff1e596 47%,transparent 62%), url(/radio/winter-night.webp);
+}
+[data-theme=day] .hero h1 { color:#352b2c }
+[data-theme=day] :is(.hero-detail,.volume-control,.progress-row) { color:#55423e }
+[data-theme=day] :is(.primary-action,.play-button) { color:white; background:#a64a28; box-shadow:0 6px 17px #9d4c222b }
+[data-theme=day] :is(.primary-action,.play-button):hover { color:white; background:#8b3a1d }
+[data-theme=day] .radio-controls .volume-control { border-color:var(--border) }
+[data-theme=day] input[type=range]::-webkit-slider-runnable-track { background:#653a282e }
+[data-theme=day] input[type=range]::-moz-range-track { background:#653a282e }
+[data-theme=day] .mini-dock { background:#fffefafa; border-color:var(--border); box-shadow:0 7px 30px #61270e29 }
+[data-theme=day] .station:not(.selected):hover { background:#fff }
+[data-theme=day] .station.selected small { color:var(--text-secondary) }
+[data-theme=day] .station-like { color:#86746b }
+[data-theme=day] .featured .station { color:white }
+[data-theme=day] .featured .station small { color:#fff4ea }
+[data-theme=day] .featured .station-tune { background:linear-gradient(0deg,#160f10eb,#130e148c 35%,transparent 85%) }
+[data-theme=day] :is(.duration-row input,.add-active,.duration-presets button,.rotation-dialog) { border-color:#965a3136 }
+[data-theme=day] .feedback-detail { box-shadow:0 10px 40px #62270822 }
+[data-theme=day] .rotation-dialog::backdrop { background:#43352f52 }
+[data-theme=day] .playlist-switcher-track { scrollbar-color:#ceb9a9 transparent }
+@media (max-width:800px) {
+  [data-theme=day] .radio-hero::before {
+    background-image:linear-gradient(90deg,#fff6ee 0%,#fff1e5 26%,#fff1e5e6 41%,transparent 65%),url(/radio/winter-night.webp);
+  }
+}
+@media (max-width:670px) {
+  [data-theme=day] .local-hero::before {
+    background-image:linear-gradient(0deg,#fff6ee 0%,#fff3e9 38%,#fff3e9e8 52%,transparent 74%),url(/radio/turntable.webp);
+  }
+  [data-theme=day] .radio-hero::before {
+    background-image:linear-gradient(0deg,#fff6ee 0%,#fff3e9 33%,#fff3e9ed 46%,transparent 65%),url(/radio/winter-night.webp);
+  }
+}
+@media (max-width:540px) {
+  [data-theme=day] .station-like { background:var(--surface) }
+}
