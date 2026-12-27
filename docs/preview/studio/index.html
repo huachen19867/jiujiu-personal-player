@@ -7,11 +7,15 @@
 <link rel="stylesheet" href="studio.css">
 </head>
 <body>
-<div id="stage"></div>
+<div id="stage">
+  <div id="backdrop" aria-hidden="true"></div>
+  <div id="interface"></div>
+</div>
 <dialog aria-label="选择节目"><div id="sheet"></div></dialog>
 <input hidden id="files" type="file" accept="audio/*" multiple>
 <div role="status" id="status"></div>
 <script src="icons.js"></script>
+<script src="metadata.js"></script>
 <script src="studio.js"></script>
 </body>
 </html>

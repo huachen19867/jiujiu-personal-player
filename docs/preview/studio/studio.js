@@ -30,7 +30,8 @@ const item = () => records[mode][choice[mode]]
 const currentKey = i => mode+'-'+i
 const icon = key => icons[key]
 const btn = (act, label, html, cls='') => `<button class="${cls}" data-act="${act}" title="${label}" aria-label="${label}">${html}</button>`
-const art = (tile,cls='') => `<i class="art ${cls}" style="--x:${(tile%4)*100/3}%;--y:${Math.floor(tile/4)*100/3}%"></i>`
+const tilePosition = tile => `--x:${(tile%4)*100/3}%;--y:${Math.floor(tile/4)*100/3}%`
+const art = (tile,cls='') => `<i class="art ${cls}" style="${tilePosition(tile)}"></i>`
 const eq = '<span class="eq"><i></i><i></i><i></i><i></i></span>'
 const mark = `<svg class="mark" viewBox="-25 -25 50 50" fill="currentColor">${[0,72,144,216,288].map(a=>`<path transform="rotate(${a})" d="M0 -2 C-15 -12 -8 -24 -2 -22 L0 -18 L2 -22 C9 -24 13 -12 0 -2Z"/>`).join('')}</svg>`
 function header(){
@@ -60,8 +61,12 @@ function rows(cls,query=''){
     if(query && !(name+tag).toLowerCase().includes(query.toLowerCase()))return ''
     if(cls==='result' && searchLikes && !liked.has(currentKey(i)))return ''
     const active = i===choice[mode]
+    const row=records[mode][i]
+    const cover=view===0 && covers.get(row)
+    const thumb=cover ? `<i class="art" style="background:url('${cover}') center/cover"></i>`
+      : art(tile,view===0 && row===records.music[0]?'snow':'')
     return `<button class="row ${cls} ${active?'on':''}" data-act="pick${i}">
-      <em>${active?eq:num(i+1)}</em>${art(tile)}<b>${name}</b><small>${tag}</small>
+      <em>${active?eq:num(i+1)}</em>${thumb}<b>${name}</b><small>${tag}</small>
       <span class="rowEnd">${active&&playing?icon('Pause'):icon('Play')}</span></button>`
   }).join('')
 }
@@ -153,10 +158,88 @@ function setVolume(){
   const b=$('.sound button')
   if(b)b.innerHTML=icon(v?'Volume2':'VolumeX')
 }
+// Keep the artwork mounted across transport, favorite and volume updates.
+const backdrop = $('#backdrop')
+const files = new WeakMap()
+const covers = new Map()
+let requested, revision=0
+function rememberCover(record,url){
+  covers.delete(record)
+  covers.set(record,url)
+  // Bound the number of embedded pictures kept alive in a long session.
+  if(covers.size>12){
+    const oldest=covers.keys().next().value
+    URL.revokeObjectURL(covers.get(oldest))
+    covers.delete(oldest)
+  }
+  const reel=$('.reel')
+  if(reel){
+    const left=reel.scrollLeft
+    reel.innerHTML=rows('mini')
+    reel.scrollLeft=left
+  }
+}
+async function updateScene(){
+  const record = view===0 ? item() : null
+  if(requested===record)return
+  requested=record
+  const ticket=++revision
+  if(!record){
+    backdrop.replaceChildren()
+    return
+  }
+  const layer=document.createElement('div')
+  const winter=record===records.music[0]
+  layer.className='scene'+(winter?' winter':'')
+  layer.style.cssText=tilePosition(record[2])
+  layer.innerHTML='<i class="wash"></i><i class="cover"></i>'
+  const file=files.get(record)
+  let url=covers.get(record)
+  if(file && !url){
+    const {picture}=await studioTags(file)
+    if(ticket!==revision)return
+    if(picture){
+      const img=new Image()
+      url=URL.createObjectURL(picture)
+      img.src=url
+      try{
+        await img.decode()
+      }catch{
+        URL.revokeObjectURL(url)
+        url=null
+      }
+      if(ticket!==revision){if(url)URL.revokeObjectURL(url);return}
+    }
+  }
+  if(url){
+    rememberCover(record,url)
+    layer.classList.add('embedded')
+    layer.style.setProperty('--image',`url("${url}")`)
+  }else{
+    const img=new Image()
+    img.src='../../../public/radio/'+(winter?'winter-night':'stations')+'.webp'
+    await img.decode().catch(()=>{})
+  }
+  if(ticket!==revision)return
+  // Finish the oldest dissolve on rapid changes instead of stacking filters.
+  while(backdrop.childElementCount>=3){
+    const first=backdrop.firstElementChild
+    first.nextElementSibling.getAnimations().forEach(a=>a.finish())
+    first.remove()
+  }
+  const old=[...backdrop.children]
+  backdrop.append(layer)
+  if(old.length && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const fade=layer.animate([{opacity:0},{opacity:1}],{duration:760,easing:'ease-in-out'})
+    await fade.finished.catch(()=>{})
+  }
+  for(const previous of old)previous.remove()
+}
 function render(){
   document.body.className='v'+view+(playing?' playing':'')+(mode==='local'?' local':'')
   document.title='花音 · '+styles[view]
-  stage.innerHTML=header()+[cinema,sleeve,receiver][view]()+footer()
+  $('#interface').innerHTML=header()+[cinema,sleeve,receiver][view]()+footer()
+  updateScene()
   if(mode!=='music'){
     const location=['.film','.console','.case'][view]
     $(location).insertAdjacentHTML('beforeend','<div class="seek"><time></time><input aria-label="进度" type="range" min="0" max="1000"><time></time></div>')
@@ -295,7 +378,11 @@ $('#files').onchange=e=>{
  if(!input.files.length)return
  if(!records.local[0][3])records.local=[]
  const start=records.local.length
- for(const f of input.files)records.local.push([escapeHtml(f.name.replace(/\.[^.]+$/,'')),'本地音乐',[3,6,14,9,2,11][records.local.length%6],URL.createObjectURL(f)])
+ for(const f of input.files){
+   const record=[escapeHtml(f.name.replace(/\.[^.]+$/,'')),'本地音乐',[3,6,14,9,2,11][records.local.length%6],URL.createObjectURL(f)]
+   files.set(record,f)
+   records.local.push(record)
+ }
  input.value=''
  mode='local'
  select(start,true)
