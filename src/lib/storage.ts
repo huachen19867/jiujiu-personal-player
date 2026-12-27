@@ -38,7 +38,11 @@ export function saveLibraryState(state: SaveableLibraryState) {
     volume: state.volume,
   };
 
-  localStorage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify(serializableState));
+  try {
+    localStorage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify(serializableState));
+  } catch {
+    /* Keep playing on quota errors. */
+  }
 }
 
 export function loadLibraryState(): LibraryState {
@@ -98,6 +102,9 @@ function toStoredSong(song: Song | StoredSong): StoredSong {
     size: song.size,
     source: song.source,
     nativeUri: song.nativeUri,
+    liked: song.liked,
+    addedAt: song.addedAt,
+    lastPlayedAt: song.lastPlayedAt,
     artist: song.artist,
     album: song.album,
     duration: song.duration,
@@ -115,13 +122,9 @@ function isLibraryState(value: unknown): value is LibraryState {
     candidate.playlists.every(isStoredPlaylistGroup) &&
     typeof candidate.activePlaylistId === 'string' &&
     (typeof candidate.currentSongId === 'string' || candidate.currentSongId === null) &&
-    (
-      candidate.selectedPlaybackPlaylistIds === undefined ||
-      (
-        Array.isArray(candidate.selectedPlaybackPlaylistIds) &&
-        candidate.selectedPlaybackPlaylistIds.every((playlistId) => typeof playlistId === 'string')
-      )
-    ) &&
+    (candidate.selectedPlaybackPlaylistIds === undefined ||
+      (Array.isArray(candidate.selectedPlaybackPlaylistIds) &&
+        candidate.selectedPlaybackPlaylistIds.every((playlistId) => typeof playlistId === 'string'))) &&
     PLAYBACK_MODES.has(candidate.playbackMode) &&
     typeof candidate.volume === 'number' &&
     candidate.volume >= 0 &&
@@ -136,7 +139,12 @@ function isLegacyLibraryState(value: unknown): value is Omit<LibraryState, 'play
     return false;
   }
 
-  const candidate = value as { songs?: unknown; currentSongId?: unknown; playbackMode?: unknown; volume?: unknown };
+  const candidate = value as {
+    songs?: unknown;
+    currentSongId?: unknown;
+    playbackMode?: unknown;
+    volume?: unknown;
+  };
   return (
     Array.isArray(candidate.songs) &&
     candidate.songs.every(isStoredSong) &&

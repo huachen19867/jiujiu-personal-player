@@ -1,10 +1,11 @@
-import { useEffect, useState, type Ref } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import {
   ArrowUpRight,
   AudioLines,
   BookOpen,
   ChevronDown,
   Clock3,
+  Expand,
   Feather,
   FileMusic,
   Flower2,
@@ -39,7 +40,7 @@ const sections = [
 ] as const;
 const searchUrl = (title: string) => 'https://www.bing.com/search?q=' + encodeURIComponent(title + ' 音乐');
 
-function Cover({ station }: { station: Station }) {
+export function Cover({ station }: { station: Station }) {
   const tile = station.tile;
   const artwork =
     tile < 16
@@ -119,7 +120,7 @@ export function SongStar({ radio, entry }: { radio: RadioPlayer; entry: RadioEnt
   return (
     <button
       aria-label={saved ? '取消收藏曲目' : '收藏曲目'}
-      title={saved ? '取消收藏曲目' : '保存到本地音乐 · 电台收藏'}
+      title={saved ? '取消收藏曲目' : '保存到花音电台 · 电台收藏'}
       aria-pressed={saved}
       onClick={() => radio.toggleSong(entry)}
     >
@@ -209,23 +210,31 @@ function HistoryRows({
 }
 
 interface RadioViewProps {
+  shelf: ReactNode;
   radio: RadioPlayer;
+  expand?: () => void;
   heroRef: Ref<HTMLDivElement>;
   searching: boolean;
   closeSearch: () => void;
   openTrack: (entry: RadioEntry) => void;
 }
 
-export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }: RadioViewProps) {
+export function RadioView({ expand, radio, heroRef, searching, closeSearch, openTrack, shelf }: RadioViewProps) {
   const { current, active, title, likes, tab, mode, timerMinutes } = radio;
   const [query, setQuery] = useState('');
   const [petals, setPetals] = useState(() => {
-    try { return localStorage.getItem('hanane.petals') === 'true'; } catch { return false; }
+    try {
+      return localStorage.getItem('hanane.petals') === 'true';
+    } catch {
+      return false;
+    }
   });
   const [editing, setEditing] = useState(false);
   const keyword = searching ? query.trim().toLowerCase() : '';
   const matches = keyword
-    ? radio.stations.filter((s) => [s.name, s.genre, s.category].some((value) => value.toLowerCase().includes(keyword)))
+    ? radio.stations.filter((s) =>
+        [s.name, s.genre, s.category].some((value) => value.toLowerCase().includes(keyword)),
+      )
     : radio.visibleStations;
   const liked = likes.includes(current.id);
   const entries = keyword ? [] : tab === 'likes' ? radio.songs : tab === 'recent' ? radio.recent : [];
@@ -239,16 +248,41 @@ export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }:
   return (
     <div className="radio-page">
       <div className="hero radio-hero" ref={heroRef}>
-        <button className="petal-switch" aria-pressed={petals} title={petals ? '关闭落花' : '开启落花'}
-          aria-label={petals ? '关闭落花' : '开启落花'} onClick={() => {
-            setPetals(!petals);
-            try { localStorage.setItem('hanane.petals', String(!petals)); } catch { /* Session only. */ }
-          }}><Flower2 size={18} /></button>
+        <div className="scene-tools">
+          {expand && (
+            <button aria-label="展开电台播放页" title="沉浸播放页 (L)" onClick={expand}>
+              <Expand size={17} />
+            </button>
+          )}
+          <button
+            className="petal-switch"
+            aria-pressed={petals}
+            title={petals ? '关闭落花' : '开启落花'}
+            aria-label={petals ? '关闭落花' : '开启落花'}
+            onClick={() => {
+              setPetals(!petals);
+              try {
+                localStorage.setItem('hanane.petals', String(!petals));
+              } catch {
+                /* Session only. */
+              }
+            }}
+          >
+            <Flower2 size={18} />
+          </button>
+        </div>
         {petals && radio.status === '直播中' && (
           <div className="radio-petals" aria-hidden="true">
             {Array.from({ length: 11 }, (_, i) => (
-              <i key={i} style={{ left: (30 + (i * 23) % 78) + '%', width: (7 + i % 5 * 3) + 'px',
-                animationDuration: ((tab === 'study' ? 13 : 10) + i % 6) + 's', animationDelay: -i * 2.7 + 's' }} />
+              <i
+                key={i}
+                style={{
+                  left: 30 + ((i * 23) % 78) + '%',
+                  width: 7 + (i % 5) * 3 + 'px',
+                  animationDuration: (tab === 'study' ? 13 : 10) + (i % 6) + 's',
+                  animationDelay: -i * 2.7 + 's',
+                }}
+              />
             ))}
           </div>
         )}
@@ -275,7 +309,11 @@ export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }:
             {title && radio.recent[0] && (
               <>
                 <SongStar radio={radio} entry={radio.recent[0]} />
-                <button className="track-link" aria-label="关联本地音乐" onClick={() => openTrack(radio.recent[0])}>
+                <button
+                  className="track-link"
+                  aria-label="关联本地音乐"
+                  onClick={() => openTrack(radio.recent[0])}
+                >
                   <FileMusic size={16} />
                   本地
                 </button>
@@ -286,7 +324,11 @@ export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }:
             <button aria-label="上一台" onClick={radio.previous}>
               <SkipBack size={22} />
             </button>
-            <button className="play-button" aria-label={active ? '暂停电台' : '播放电台'} onClick={radio.togglePlay}>
+            <button
+              className="play-button"
+              aria-label={active ? '暂停电台' : '播放电台'}
+              onClick={radio.togglePlay}
+            >
               {active ? <Pause size={25} /> : <Play size={25} />}
             </button>
             <button aria-label="下一台" onClick={radio.next}>
@@ -322,11 +364,16 @@ export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }:
           {radio.notice}
         </p>
       )}
+      {!searching && tab !== 'likes' && shelf}
       <section className="radio-library" aria-label="电台列表">
         <div className="radio-toolbar">
           <nav className="radio-tabs" aria-label="电台分区">
             {sections.map(([id, name, Icon]) => (
-              <button aria-current={!keyword && tab === id ? 'page' : undefined} key={id} onClick={() => chooseTab(id)}>
+              <button
+                aria-current={!keyword && tab === id ? 'page' : undefined}
+                key={id}
+                onClick={() => chooseTab(id)}
+              >
                 <Icon size={17} />
                 {name}
               </button>
@@ -367,7 +414,7 @@ export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }:
                   定时关闭电台
                 </option>
                 <option value="0">取消定时</option>
-                {[15, 30, 60, 90].map((m) => (
+                {[15, 30, 45, 60, 90].map((m) => (
                   <option value={m} key={m}>
                     {m} 分钟
                   </option>
@@ -408,7 +455,7 @@ export function RadioView({ radio, heroRef, searching, closeSearch, openTrack }:
             {keyword
               ? '没有找到匹配的电台。'
               : tab === 'likes'
-                ? '点爱心收藏电台，点星标把曲目存到本地音乐的「电台收藏」。'
+                ? '点爱心收藏电台，点星标把曲目存到「电台收藏」。'
                 : '开始收听后，这里会记录电台、时间和曲目。'}
           </p>
         )}

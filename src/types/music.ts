@@ -12,6 +12,9 @@ export interface Song {
   nativeUri?: string;
   artist?: string;
   album?: string;
+  liked?: boolean;
+  addedAt?: number;
+  lastPlayedAt?: number;
   duration?: number;
 }
 
@@ -24,6 +27,9 @@ export interface StoredSong {
   nativeUri?: string;
   artist?: string;
   album?: string;
+  liked?: boolean;
+  addedAt?: number;
+  lastPlayedAt?: number;
   duration?: number;
 }
 

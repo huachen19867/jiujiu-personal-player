@@ -18,19 +18,13 @@
   --border:#66341121;
   --danger:#ad3434;
 }
-[data-theme=day] .app-shell {
-  background:radial-gradient(ellipse 63% 540px at 82% 0,#ffebd4aa,transparent),linear-gradient(#fff8ef,transparent 620px);
-}
 [data-theme=day] .header-search-button { background:#fff9 }
-[data-theme=day] .hero { background-color:#fff0df; box-shadow:0 19px 38px -24px #773c1f47 }
-[data-theme=day] .hero::after { border-color:#6d330e0e }
-[data-theme=day] .local-hero::before {
-  background-image:linear-gradient(90deg,#fff5e9 0%,#fff4e9f7 18%,#ffecdcdb 31%,transparent 59%), url(/radio/turntable.webp);
-}
+[data-theme=day] .radio-hero { background-color:#fff0df; box-shadow:0 19px 38px -24px #773c1f47 }
+[data-theme=day] .radio-hero::after { border-color:#6d330e0e }
 [data-theme=day] .radio-hero::before {
   background-image:linear-gradient(90deg,#fff6ee 0%,#fff1e5 27%,#fff1e5ec 36%,#fff1e596 47%,transparent 62%), url(/radio/winter-night.webp);
 }
-[data-theme=day] .hero h1 { color:#352b2c }
+[data-theme=day] .radio-hero h1 { color:#352b2c }
 [data-theme=day] :is(.hero-detail,.volume-control,.progress-row) { color:#55423e }
 [data-theme=day] :is(.primary-action,.play-button) { color:white; background:#a64a28; box-shadow:0 6px 17px #9d4c222b }
 [data-theme=day] :is(.primary-action,.play-button):hover { color:white; background:#8b3a1d }
@@ -54,9 +48,6 @@
   }
 }
 @media (max-width:670px) {
-  [data-theme=day] .local-hero::before {
-    background-image:linear-gradient(0deg,#fff6ee 0%,#fff3e9 38%,#fff3e9e8 52%,transparent 74%),url(/radio/turntable.webp);
-  }
   [data-theme=day] .radio-hero::before {
     background-image:linear-gradient(0deg,#fff6ee 0%,#fff3e9 33%,#fff3e9ed 46%,transparent 65%),url(/radio/winter-night.webp);
   }

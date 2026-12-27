@@ -1,7 +1,14 @@
+import { useEqualizer } from './useEqualizer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNativeAudioPlayer } from '../lib/nativeBridge';
-import type { NativeAudioPlayerEvent, NativeAudioPlayerEventPayload, NativeAudioQueueItem } from '../lib/nativeBridge';
-import { getNextIndex, getPreviousIndex } from '../lib/playbackQueue';
+import type {
+  NativeAudioPlayerEvent,
+  NativeAudioPlayerEventPayload,
+  NativeAudioQueueItem,
+} from '../lib/nativeBridge';
+import { ramp, fadeIn, cancelRamp } from '../lib/fade';
+import type { Tags } from '../lib/audioMetadata';
+import { arrangeQueue, insertNext, getNextIndex, getPreviousIndex } from '../lib/playbackQueue';
 import { isSameSong } from '../lib/songSearch';
 import {
   AUTO_LOCAL_PLAYLIST_ID,
@@ -30,9 +37,17 @@ type PlaybackQueueEntry = {
   song: Song;
 };
 
-export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
+export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boolean, stopAfter = false) {
+  const endRef = useRef(onEnd);
+  endRef.current = onEnd;
+  const [upNextIds, setUpNext] = useState<string[]>([]);
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [removed, setRemoved] = useState<string[]>([]);
   const savedState = useMemo(() => loadLibraryState(), []);
-  const restoredLibrary = useMemo(() => restoreLibrary(savedState.playlists, savedState.activePlaylistId, savedState.currentSongId), [savedState]);
+  const restoredLibrary = useMemo(
+    () => restoreLibrary(savedState.playlists, savedState.activePlaylistId, savedState.currentSongId),
+    [savedState],
+  );
   const restoredSelectedPlaybackPlaylistIds = useMemo(
     () =>
       normalizeRestoredPlaybackPlaylistIds(
@@ -44,6 +59,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
   );
   const nativeAudioPlayer = useMemo(() => getNativeAudioPlayer(), []);
   const [audio] = useState(() => new Audio());
+  const equalizer = useEqualizer(audio);
   const [playlistGroups, setPlaylistGroups] = useState<PlaylistGroup[]>(restoredLibrary.playlists);
   const [activePlaylistId, setActivePlaylistId] = useState(restoredLibrary.activePlaylistId);
   const [currentPlaylistId, setCurrentPlaylistId] = useState(restoredLibrary.currentPlaylistId);
@@ -72,6 +88,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
   const nativePlaybackQueueRef = useRef<PlaybackQueueEntry[]>([]);
   const pendingNativePlay = useRef<string | null>(null);
   const nativeLoading = useRef(false);
+  const pendingWebSwitch = useRef(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const nativeLoadedSongIdRef = useRef<string | null>(null);
   const beforePlayRef = useRef(onBeforeLocalPlay);
@@ -100,12 +117,70 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
   );
   const songs = activePlaylist?.songs ?? [];
   const currentSongs = currentPlaylist?.songs ?? [];
-  const currentSong = currentIndex === null ? null : currentSongs[currentIndex] ?? null;
+  const currentSong = currentIndex === null ? null : (currentSongs[currentIndex] ?? null);
   const totalSongCount = playlistGroups.reduce((sum, playlist) => sum + playlist.songs.length, 0);
   const playbackQueue = useMemo(
-    () => createPlaybackQueue(playlistGroups, selectedPlaybackPlaylistIds, currentPlaylist?.id ?? DEFAULT_PLAYLIST_ID),
+    () =>
+      createPlaybackQueue(playlistGroups, selectedPlaybackPlaylistIds, currentPlaylist?.id ?? DEFAULT_PLAYLIST_ID),
     [currentPlaylist?.id, playlistGroups, selectedPlaybackPlaylistIds],
   );
+  const all = useMemo(
+    () => playlistGroups.flatMap((p) => p.songs.map((song, songIndex) => ({ song, songIndex, playlistId: p.id }))),
+    [playlistGroups],
+  );
+  const [shuffle, setShuffle] = useState<PlaybackQueueEntry[]>([]);
+  const base = useMemo(() => {
+    if (playbackMode !== 'shuffle' || !hasSameQueueSongs(shuffle, playbackQueue)) return playbackQueue;
+    const fresh = new Map(playbackQueue.map((entry) => [entry.song.id, entry]));
+    return shuffle.map((entry) => fresh.get(entry.song.id)!);
+  }, [playbackMode, shuffle, playbackQueue]);
+  const queue = useMemo(
+    () => arrangeQueue(base, all, currentSong?.id, upNextIds, order, removed),
+    [base, all, currentSong?.id, upNextIds, order, removed],
+  );
+  const hasNext = useRef(false);
+  hasNext.current = upNextIds.length > 0;
+  const custom = !!order || !!removed.length || !!upNextIds.length;
+  const planned = useRef<PlaybackQueueEntry[] | null>(null);
+  const resetQueue = () => {
+    setOrder(null);
+    setRemoved([]);
+    setUpNext([]);
+  };
+  function clearPriority() {
+    const priority = new Set(upNextIds);
+    const original = base.filter((e) => !removed.includes(e.song.id));
+    const ids = queue.filter((e) => !priority.has(e.song.id)).map((e) => e.song.id);
+    original.forEach(({ song }, i) => {
+      if (priority.has(song.id)) ids.splice(i, 0, song.id);
+    });
+    setOrder(ids);
+    setUpNext([]);
+  }
+  useEffect(() => {
+    resetQueue();
+  }, [selectedPlaybackPlaylistIds.join('|'), playbackMode]);
+  useEffect(() => {
+    if (currentSong && upNextIds.includes(currentSong.id)) {
+      setUpNext((ids) => ids.filter((id) => id !== currentSong.id));
+    }
+  }, [currentSong?.id]);
+  function enqueue(id: string) {
+    if (id === currentSong?.id) return;
+    const ids = queue.map((e) => e.song.id).filter((v) => v !== id);
+    if (currentSong && !ids.includes(currentSong.id)) ids.unshift(currentSong.id);
+    const at = ids.indexOf(currentSong?.id ?? '') + 1;
+    ids.splice(at, 0, id);
+    setOrder(ids);
+    setUpNext(insertNext(upNextIds, id));
+    setRemoved(removed.filter((v) => v !== id));
+  }
+  function revise(ids: string[]) {
+    const keep = new Set(ids);
+    setRemoved([...removed, ...queue.filter((e) => !keep.has(e.song.id)).map((e) => e.song.id)]);
+    setUpNext(upNextIds.filter((id) => keep.has(id)));
+    setOrder(ids);
+  }
   const canPlay = playbackQueue.length > 0;
   const rememberedSongCount =
     totalSongCount === 0 && !playlistChangedInSessionRef.current ? restoredLibrary.unrestorableSongCount : 0;
@@ -127,7 +202,17 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
       );
     }
     nativePlaybackQueueRef.current = shuffledPlaybackQueueRef.current;
+    setShuffle(shuffledPlaybackQueueRef.current);
   }, [currentSong?.id, isPlaying, playbackMode, playbackQueue]);
+
+  useEffect(() => {
+    planned.current = custom ? queue : null;
+    if (custom || stopAfter)
+      nativePlaybackQueueRef.current = stopAfter ? all.filter((e) => e.song.id === currentSong?.id) : queue;
+    else
+      nativePlaybackQueueRef.current =
+        playbackMode === 'shuffle' ? (shuffledPlaybackQueueRef.current ?? queue) : playbackQueue;
+  }, [queue, custom, stopAfter, all, currentSong?.id, playbackMode, playbackQueue]);
 
   useEffect(() => {
     currentSongsRef.current = currentSongs;
@@ -166,7 +251,10 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
 
   useEffect(() => {
     volumeRef.current = volume;
-    audio.volume = volume;
+    if (!pendingWebSwitch.current && !explicitlyPaused.current) {
+      cancelRamp(audio);
+      audio.volume = volume;
+    }
     if (currentSongRef.current?.nativeUri && nativeAudioPlayer) {
       void nativeAudioPlayer.setVolume({ volume });
     }
@@ -179,6 +267,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
 
     if (pendingNativePlay.current !== currentSong?.id) pendingNativePlay.current = null;
     if (!currentSong) {
+      cancelRamp(audio);
       audio.pause();
       audio.src = '';
       void nativeAudioPlayer?.pause();
@@ -237,7 +326,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
         selectedPlaybackPlaylistIdsRef.current,
         currentPlaylistIdRef.current,
         currentSong.id,
-        playbackModeRef.current,
+        stopAfter || (hasNext.current && playbackMode === 'repeat-one') ? 'sequence' : playbackModeRef.current,
         nativePlaybackQueueRef.current,
       );
 
@@ -266,26 +355,39 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
 
     void nativeAudioPlayer?.pause();
     nativeLoadedSongIdRef.current = null;
-    audio.src = currentSong.url;
-    audio.currentTime = 0;
-    setCurrentTime(0);
-    setDuration(currentSong.duration ?? 0);
-    setErrorMessage(null);
+    const start = () => {
+      pendingWebSwitch.current = false;
+      audio.src = currentSong.url;
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      setDuration(currentSong.duration ?? 0);
+      setErrorMessage(null);
 
-    if (shouldPlay) {
-      const request = playbackRequest.current;
-      void audio
-        .play()
-        .then(() => {
-          if (request === playbackRequest.current) setIsPlaying(true);
-        })
-        .catch(() => {
-          if (request !== playbackRequest.current) return;
-          setIsPlaying(false);
-          setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
-        });
-    }
-  }, [audio, currentSong, currentPlaylist?.name, nativeAudioPlayer, nativeHydrated, loadAttempt]);
+      if (shouldPlay) {
+        const request = playbackRequest.current;
+        fadeIn(audio, () => volumeRef.current);
+        void audio
+          .play()
+          .then(() => {
+            if (request === playbackRequest.current) setIsPlaying(true);
+          })
+          .catch(() => {
+            if (request !== playbackRequest.current) return;
+            setIsPlaying(false);
+            setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
+          });
+      }
+    };
+    if (shouldPlay && audio.src && audio.readyState && !audio.paused && !audio.ended) {
+      pendingWebSwitch.current = true;
+      ramp(audio, 0, start);
+    } else start();
+    return () => {
+      pendingWebSwitch.current = false;
+      cancelRamp(audio);
+      audio.onplaying = null;
+    };
+  }, [audio, currentSong?.id, currentSong?.url, nativeAudioPlayer, nativeHydrated, loadAttempt]);
 
   useEffect(() => {
     if (!nativeAudioPlayer?.setQueue || !nativeHydrated) {
@@ -298,13 +400,15 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
         selectedPlaybackPlaylistIds,
         currentPlaylist?.id ?? DEFAULT_PLAYLIST_ID,
         currentSong?.id ?? '',
-        playbackMode,
+        stopAfter || (hasNext.current && playbackMode === 'repeat-one') ? 'sequence' : playbackMode,
         nativePlaybackQueueRef.current,
       ),
     );
   }, [
     currentPlaylist?.id,
     currentSong?.id,
+    queue,
+    stopAfter,
     currentSong?.nativeUri,
     nativeAudioPlayer,
     nativeHydrated,
@@ -318,7 +422,17 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     explicitlyPaused.current = true;
     playSelectedSongRef.current = false;
     pendingNativePlay.current = null;
-    audio.pause();
+    audio.onplaying = null;
+    if (pendingWebSwitch.current) {
+      cancelRamp(audio);
+      audio.pause();
+      pendingWebSwitch.current = false;
+      setLoadAttempt((n) => n + 1);
+    } else
+      ramp(audio, 0, () => {
+        audio.pause();
+        audio.volume = volumeRef.current;
+      });
     if (nativeAudioPlayer) {
       // The native service can be playing before getState() restores the current song.
       nativePausePending.current = request;
@@ -353,6 +467,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
   );
 
   const getEffectivePlaybackQueueFromRefs = useCallback(() => {
+    if (planned.current) return planned.current;
     const queue = getPlaybackQueueFromRefs();
     if (playbackModeRef.current !== 'shuffle') {
       return queue;
@@ -365,20 +480,28 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     return createAndStoreShuffleQueue(currentSongRef.current?.id);
   }, [createAndStoreShuffleQueue, getPlaybackQueueFromRefs]);
 
-  const moveToQueueEntry = useCallback((entry: PlaybackQueueEntry | null, shouldKeepPlaying: boolean) => {
-    if (!entry) {
-      setIsPlaying(false);
-      return;
-    }
+  const moveToQueueEntry = useCallback(
+    (entry: PlaybackQueueEntry | null, shouldKeepPlaying: boolean) => {
+      if (!entry) {
+        pause();
+        return;
+      }
 
-    if (shouldKeepPlaying) {
-      requestPlayback();
-      playSelectedSongRef.current = true;
-      setIsPlaying(true);
-    }
-    setCurrentPlaylistId(entry.playlistId);
-    setCurrentIndex(entry.songIndex);
-  }, [requestPlayback]);
+      if (shouldKeepPlaying && entry.song.id === currentSongRef.current?.id) {
+        playSelectedSongRef.current = true;
+        setLoadAttempt((n) => n + 1);
+        return;
+      }
+      if (shouldKeepPlaying) {
+        requestPlayback();
+        playSelectedSongRef.current = true;
+        setIsPlaying(true);
+      }
+      setCurrentPlaylistId(entry.playlistId);
+      setCurrentIndex(entry.songIndex);
+    },
+    [requestPlayback, pause],
+  );
 
   const moveByDirection = useCallback(
     (direction: 1 | -1, shouldKeepPlaying: boolean) => {
@@ -388,8 +511,17 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
       }
 
       const queue = getEffectivePlaybackQueueFromRefs();
+      if (planned.current && !queue.length) {
+        pause();
+        return;
+      }
       const queueIndex = queue.findIndex((entry) => entry.song.id === currentSong.id);
-      const queuePlaybackMode = playbackModeRef.current === 'shuffle' ? 'repeat-all' : playbackModeRef.current;
+      const queuePlaybackMode =
+        playbackModeRef.current === 'shuffle'
+          ? 'repeat-all'
+          : playbackModeRef.current === 'repeat-one' && hasNext.current
+            ? 'sequence'
+            : playbackModeRef.current;
 
       if (queueIndex >= 0) {
         const nextQueueIndex =
@@ -426,13 +558,17 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
         shouldKeepPlaying,
       );
     },
-    [getEffectivePlaybackQueueFromRefs, moveToQueueEntry],
+    [getEffectivePlaybackQueueFromRefs, moveToQueueEntry, pause],
   );
 
   const advanceAfterTrackEnd = useCallback(() => {
     if (explicitlyPaused.current) return;
+    if (endRef.current?.()) {
+      pause();
+      return;
+    }
     moveByDirection(1, true);
-  }, [moveByDirection]);
+  }, [moveByDirection, pause]);
 
   const syncNativeTrackState = useCallback((state?: NativeAudioPlayerEventPayload | null) => {
     if (!state?.songId) {
@@ -494,7 +630,11 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
 
   useEffect(() => {
     const updateTime = () => setCurrentTime(audio.currentTime);
-    const updateDuration = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const updateDuration = () => {
+      const value = Number.isFinite(audio.duration) ? audio.duration : 0;
+      setDuration(value);
+      if (value && currentSongRef.current?.file) updateTags(currentSongRef.current.file, { duration: value });
+    };
     const handleEnded = () => advanceAfterTrackEnd();
     const handleError = () => {
       if (!currentSongRef.current) {
@@ -524,7 +664,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     saveLibraryState({
       playlists: shouldKeepUnrestorableSavedState ? savedState.playlists : playlistGroups,
       activePlaylistId: shouldKeepUnrestorableSavedState ? savedState.activePlaylistId : activePlaylistId,
-      currentSongId: shouldKeepUnrestorableSavedState ? savedState.currentSongId : currentSong?.id ?? null,
+      currentSongId: shouldKeepUnrestorableSavedState ? savedState.currentSongId : (currentSong?.id ?? null),
       selectedPlaybackPlaylistIds: shouldKeepUnrestorableSavedState
         ? savedState.selectedPlaybackPlaylistIds
         : selectedPlaybackPlaylistIds,
@@ -606,6 +746,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     };
 
     registerListener('ended', (event) => {
+      endRef.current?.();
       syncNativeTrackState(event);
       setIsPlaying(false);
     });
@@ -651,6 +792,16 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     };
   }, [audio]);
 
+  const previousSongs = useMemo(
+    () =>
+      new Map(
+        savedState.playlists.flatMap((p) =>
+          p.songs.map((s) => [s.nativeUri || s.name + '|' + s.size, s] as const),
+        ),
+      ),
+    [savedState],
+  );
+
   const addSongs = useCallback(
     (incomingSongs: Song[], targetId = activePlaylistId) => {
       if (incomingSongs.length === 0) {
@@ -658,12 +809,27 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
       }
 
       playlistChangedInSessionRef.current = true;
-      const shouldSelectFirstIncoming = !currentSong && !playlistGroupsRef.current.find(p => p.id === targetId)?.songs.length;
+      const shouldSelectFirstIncoming =
+        !currentSong && !playlistGroupsRef.current.find((p) => p.id === targetId)?.songs.length;
       setPlaylistGroups((existingGroups) =>
         ensureTrailingEmptyPlaylist(
           existingGroups.map((playlist) =>
             playlist.id === targetId
-              ? { ...playlist, songs: [...playlist.songs, ...incomingSongs] }
+              ? {
+                  ...playlist,
+                  songs: [
+                    ...playlist.songs,
+                    ...incomingSongs.map((song) => {
+                      const old = previousSongs.get(song.nativeUri || song.name + '|' + song.size);
+                      return {
+                        ...song,
+                        addedAt: song.addedAt ?? old?.addedAt ?? Date.now(),
+                        liked: song.liked ?? old?.liked,
+                        lastPlayedAt: song.lastPlayedAt ?? old?.lastPlayedAt,
+                      };
+                    }),
+                  ],
+                }
               : playlist,
           ),
         ),
@@ -673,11 +839,14 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
         setCurrentIndex(0);
       }
     },
-    [activePlaylistId, currentSong],
+    [activePlaylistId, currentSong, previousSongs],
   );
 
   const addSongToPlaylist = useCallback(
-    (targetPlaylistId: string, song: Song): { added: boolean; reason?: 'already-in-playlist' | 'invalid-playlist' } => {
+    (
+      targetPlaylistId: string,
+      song: Song,
+    ): { added: boolean; reason?: 'already-in-playlist' | 'invalid-playlist' } => {
       if (targetPlaylistId === AUTO_LOCAL_PLAYLIST_ID) {
         return { added: false, reason: 'invalid-playlist' };
       }
@@ -729,6 +898,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
         }
         await nativeAudioPlayer.play();
       } else {
+        fadeIn(audio, () => volumeRef.current);
         await audio.play();
       }
       if (request !== playbackRequest.current) return;
@@ -739,7 +909,16 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
       setIsPlaying(false);
       setErrorMessage('这首歌暂时播放不了，可能是格式或编码不受当前手机支持。');
     }
-  }, [audio, currentSong, getEffectivePlaybackQueueFromRefs, getPlaybackQueueFromRefs, moveToQueueEntry, nativeAudioPlayer, nativeHydrated, requestPlayback]);
+  }, [
+    audio,
+    currentSong,
+    getEffectivePlaybackQueueFromRefs,
+    getPlaybackQueueFromRefs,
+    moveToQueueEntry,
+    nativeAudioPlayer,
+    nativeHydrated,
+    requestPlayback,
+  ]);
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {
@@ -792,7 +971,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
       setActivePlaylistId(playlist.id);
       setErrorMessage(null);
 
-      if (isPlaying && currentSongRef.current) {
+      if ((isPlaying || playlist.id === currentPlaylistIdRef.current) && currentSongRef.current) {
         return;
       }
 
@@ -813,7 +992,9 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     playlistChangedInSessionRef.current = true;
     setPlaylistGroups((existingGroups) =>
       ensureTrailingEmptyPlaylist(
-        existingGroups.map((playlist) => (playlist.id === playlistId ? { ...playlist, name: trimmedName } : playlist)),
+        existingGroups.map((playlist) =>
+          playlist.id === playlistId ? { ...playlist, name: trimmedName } : playlist,
+        ),
       ),
     );
   }, []);
@@ -946,7 +1127,9 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
       .forEach((song) => URL.revokeObjectURL(song.url));
     setPlaylistGroups((existingGroups) =>
       ensureTrailingEmptyPlaylist(
-        existingGroups.map((playlist) => (playlist.id === activePlaylistId ? { ...playlist, songs: [] } : playlist)),
+        existingGroups.map((playlist) =>
+          playlist.id === activePlaylistId ? { ...playlist, songs: [] } : playlist,
+        ),
       ),
     );
     if (currentPlaylistId === activePlaylistId) {
@@ -955,7 +1138,79 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void) {
     }
   }, [activePlaylistId, currentPlaylistId, pause, songs]);
 
+  const patch = useCallback((id: string, values: Partial<Song>) => {
+    setPlaylistGroups((groups) =>
+      groups.map((p) => ({ ...p, songs: p.songs.map((s) => (s.id === id ? { ...s, ...values } : s)) })),
+    );
+  }, []);
+  useEffect(() => {
+    if (isPlaying && currentSong) patch(currentSong.id, { lastPlayedAt: Date.now() });
+  }, [currentSong?.id, isPlaying, patch]);
+  const applyTags = useCallback((batch: Map<File, Tags>) => {
+    setPlaylistGroups((groups) => {
+      let changed = false;
+      const result = groups.map((p) => ({
+        ...p,
+        songs: p.songs.map((s) => {
+          const fields = s.file && batch.get(s.file);
+          if (!fields) return s;
+          const { artist, album, duration } = fields;
+          const next = {
+            ...s,
+            artist: artist || s.artist,
+            album: album || s.album,
+            duration: duration || s.duration,
+          };
+          if (next.artist === s.artist && next.album === s.album && next.duration === s.duration) return s;
+          changed = true;
+          return next;
+        }),
+      }));
+      return changed ? result : groups;
+    });
+  }, []);
+  const updateTags = useCallback(
+    (file: File, tags: Tags) => {
+      if (tags.artist || tags.album || tags.duration) applyTags(new Map([[file, tags]]));
+    },
+    [applyTags],
+  );
+  const removeWithUndo = (song: Song) => {
+    const index = songs.indexOf(song),
+      id = activePlaylistId;
+    removeSong(song.id);
+    return () => {
+      const restored = song.file ? { ...song, url: URL.createObjectURL(song.file) } : song;
+      const groups = [...playlistGroupsRef.current];
+      let at = groups.findIndex((p) => p.id === id);
+      if (at < 0) {
+        at = groups.length;
+        groups.push({ id, name: activePlaylist.name, songs: [] });
+      }
+      const list = [...groups[at].songs];
+      if (list.some((s) => s.id === song.id)) return;
+      list.splice(index, 0, restored);
+      groups[at] = { ...groups[at], songs: list };
+      setPlaylistGroups(ensureTrailingEmptyPlaylist(groups));
+      if (currentPlaylistIdRef.current === id)
+        setCurrentIndex(
+          currentSongRef.current ? list.findIndex((s) => s.id === currentSongRef.current?.id) : index,
+        );
+    };
+  };
   return {
+    applyTags,
+    equalizer,
+    queue,
+    all,
+    enqueue,
+    revise,
+    upNextIds,
+    clearPriority,
+    resetQueue,
+    updateTags,
+    removeWithUndo,
+    like: (song: Song) => patch(song.id, { liked: !song.liked }),
     songs,
     playlistGroups,
     activePlaylistId,
@@ -1045,6 +1300,9 @@ function restoreStoredSong(song: StoredSong): Song | null {
     name: song.name,
     type: song.type,
     size: song.size,
+    liked: song.liked,
+    addedAt: song.addedAt,
+    lastPlayedAt: song.lastPlayedAt,
     url: song.nativeUri,
     source: 'android-native',
     nativeUri: song.nativeUri,
@@ -1199,25 +1457,28 @@ function createNativePlaybackQueueOptions(
   queueIndex: number;
   playbackMode: PlaybackMode;
 } {
-  const queue = (queueEntries ?? createPlaybackQueue(playlists, selectedPlaylistIds, fallbackPlaylistId)).flatMap((entry) => {
-    if (!entry.song.nativeUri) {
-      return [];
-    }
+  const queue = (queueEntries ?? createPlaybackQueue(playlists, selectedPlaylistIds, fallbackPlaylistId)).flatMap(
+    (entry) => {
+      if (!entry.song.nativeUri) {
+        return [];
+      }
 
-    const playlistName = playlists.find((playlist) => playlist.id === entry.playlistId)?.name ?? DEFAULT_PLAYLIST_NAME;
-    return [
-      {
-        songId: entry.song.id,
-        playlistId: entry.playlistId,
-        songIndex: entry.songIndex,
-        uri: entry.song.nativeUri,
-        title: entry.song.name,
-        playlist: playlistName,
-        mimeType: entry.song.type,
-        duration: entry.song.duration,
-      },
-    ];
-  });
+      const playlistName =
+        playlists.find((playlist) => playlist.id === entry.playlistId)?.name ?? DEFAULT_PLAYLIST_NAME;
+      return [
+        {
+          songId: entry.song.id,
+          playlistId: entry.playlistId,
+          songIndex: entry.songIndex,
+          uri: entry.song.nativeUri,
+          title: entry.song.name,
+          playlist: playlistName,
+          mimeType: entry.song.type,
+          duration: entry.song.duration,
+        },
+      ];
+    },
+  );
 
   return {
     queue,

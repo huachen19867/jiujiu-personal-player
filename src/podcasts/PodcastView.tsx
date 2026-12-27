@@ -15,7 +15,10 @@ function displayName(show: Show) {
 function Cover({ show }: { show: Show }) {
   const [broken, setBroken] = useState(false);
   return <span className="pod-art">{show.image && !broken ?
-    <img loading="lazy" alt="" src={show.image} onError={() => setBroken(true)} /> : <Mic2 size={25} />}</span>;
+    <img loading="lazy" alt="" src={show.image} onError={() => setBroken(true)} /> :
+    <span className="pod-initial" style={{backgroundColor: ['#43495c', '#73433c', '#46645c', '#826343', '#665773'][show.id % 5]}}>
+      {Array.from(displayName(show))[0]}
+    </span>}</span>;
 }
 
 export function PodcastView({ player }: { player: PodcastPlayer }) {
@@ -27,6 +30,14 @@ export function PodcastView({ player }: { player: PodcastPlayer }) {
   const [results, setResults] = useState<Show[]>([]);
   const [searchStatus, setSearchStatus] = useState('');
   const [list, setList] = useState<Episode[]>([]);
+  const [episodeQuery, setEpisodeQuery] = useState('');
+  const [oldestFirst, setOldestFirst] = useState(false);
+  const filtered = useMemo(() => {
+    const words = episodeQuery.trim().toLowerCase().split(/\s+/);
+    const matches = list.filter((episode) => words.every((word) => episode.title.toLowerCase().includes(word)));
+    return oldestFirst ? matches.reverse() : matches;
+  }, [list, episodeQuery, oldestFirst]);
+  useEffect(() => { setEpisodeQuery(''); setOldestFirst(false); }, [show.id]);
   const playingId = player.item?.episode.id;
   const offsets = useMemo(() => Object.fromEntries(list.map((ep) =>
     [ep.id, ep.id === playingId ? 0 : position(ep.id)])), [list, playingId]);
@@ -144,7 +155,7 @@ export function PodcastView({ player }: { player: PodcastPlayer }) {
           {hasUpdate(s) ? <span className="pod-dot" aria-label="有更新" /> : null}
         </button>)}
       </div> : <p className="pod-note" role="status">{term ? searchStatus : '还没有订阅。去「发现节目」选一档喜欢的播客吧。'}</p>}
-      <div className="pod-feature">
+      <div className="pod-feature"><Cover key={show.id} show={show}/>
         <div>
           <small><Mic2 size={16} />{show.author}</small>
           <h1>{displayName(show)}</h1>
@@ -158,12 +169,20 @@ export function PodcastView({ player }: { player: PodcastPlayer }) {
         </div>
       </div>
       <div className="pod-heading">
-        <h2>最新单集 {list.length > 0 && <small>{list.length} 期</small>}</h2>
+        <h2>单集 {list.length > 0 && <small>{filtered.length} 期</small>}</h2>
+        {list.length > 0 && (
+          <div className="episode-tools">
+            <label><Search size={15} /><input type="search" placeholder="搜索本节目单集" aria-label="搜索本节目单集"
+              value={episodeQuery} onChange={(e) => setEpisodeQuery(e.target.value)} /></label>
+            <button onClick={() => setOldestFirst(!oldestFirst)}>{oldestFirst ? '最早优先' : '最新优先'}</button>
+          </div>
+        )}
         <button onClick={() => setRefresh(refresh + 1)}><RefreshCw size={15} />刷新</button>
       </div>
       {message && <p className="pod-note" role="status">{message}</p>}
+      {list.length > 0 && !filtered.length && <p className="pod-note" role="status">没有匹配的单集</p>}
       <ul className="pod-list">
-        {list.map((ep) => {
+        {filtered.map((ep) => {
           const selected = player.item?.episode.id === ep.id;
           const playing = selected && player.active;
           const elapsed = selected ? player.time : offsets[ep.id];
@@ -183,34 +202,4 @@ export function PodcastView({ player }: { player: PodcastPlayer }) {
       </ul>
     </section>
   );
-}
-
-export function PodcastDock({ player }: { player: PodcastPlayer }) {
-  const { item, status, time, duration, active, rate } = player;
-  if (!item) return null;
-  return <aside className="mini-dock podcast-dock" aria-label="播客播放控制">
-    <div>
-      <button className="pod-play" aria-label={active ? '暂停播客' : '继续播放播客'}
-        onClick={() => active ? player.stop() : player.play(item)}>
-        {active ? <Pause size={18} /> : <Play size={18} />}
-      </button>
-      <div>
-        <strong>{item.episode.title}</strong>
-        <small role="status">{status === 'failed' ?
-          <a href={showUrl(item.show.id, item.episode.id)} target="_blank" rel="noreferrer">
-            音频无法播放，打开官方单集页 ↗
-          </a> : status === 'loading' ? '正在连接…' : item.show.name}</small>
-      </div>
-      <select aria-label="播客倍速" value={rate} onChange={(e) => player.changeRate(+e.target.value)}>
-        {[0.75, 1, 1.25, 1.5, 1.75, 2].map((v) => <option key={v} value={v}>{v}×</option>)}
-      </select>
-    </div>
-    <div className="progress-row">
-      {formatDuration(time)}
-      <input aria-label="播客播放进度" type="range" disabled={!duration || status === 'loading'}
-        value={time} min={0} max={duration || 1} onChange={(e) => player.seek(+e.target.value)}
-        style={{ backgroundSize: (duration ? time / duration * 100 : 0) + '% 4px' }} />
-      {formatDuration(duration)}
-    </div>
-  </aside>;
 }

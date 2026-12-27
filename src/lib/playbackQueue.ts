@@ -66,3 +66,25 @@ function clampIndex(index: number, queueLength: number) {
   }
   return index;
 }
+
+export function insertNext(ids: string[], id: string) {
+  return [id, ...ids.filter((v) => v !== id)];
+}
+export function arrangeQueue<T extends { song: { id: string } }>(
+  base: T[],
+  all: T[],
+  current: string | undefined,
+  upNext: string[],
+  order: string[] | null,
+  removed: string[],
+) {
+  const map = new Map(all.map((e) => [e.song.id, e]));
+  const excluded = new Set([...removed, ...upNext]);
+  const priority = upNext.flatMap((id) => map.get(id) ?? []);
+  const normal = base.filter((e) => !excluded.has(e.song.id));
+  const at = normal.findIndex((e) => e.song.id === current) + 1;
+  const list = [...normal.slice(0, at), ...priority, ...normal.slice(at)];
+  if (!order) return list;
+  const ordered = new Set(order);
+  return [...order.flatMap((id) => map.get(id) ?? []), ...list.filter((e) => !ordered.has(e.song.id))];
+}

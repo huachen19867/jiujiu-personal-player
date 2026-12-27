@@ -189,10 +189,14 @@
 }
 
 /* The Study DJ portrait stays still. Only the optional petals move. */
-.petal-switch {
-  position:absolute; top:14px; right:14px; width:36px; height:36px; border-radius:50%;
+.scene-tools {
+  position:absolute; top:14px; right:14px; display:flex; gap:8px;
+}
+.scene-tools button {
+  width:36px; height:36px; border-radius:50%; backdrop-filter:var(--blur-sm);
   display:grid; place-items:center; color:white; background:#20212b99; border:1px solid #ffffff38;
 }
+.scene-tools button:hover { background:#20212bcc }
 .petal-switch[aria-pressed=true] { color:#7c304d; background:#ffdeea }
 .radio-petals { position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:inherit; z-index:-1 }
 .radio-petals i {
@@ -205,4 +209,4 @@
   50% { transform:translate(-94px,175px) rotate(136deg) rotateY(236deg) }
   to { transform:translate(-164px,460px) rotate(260deg) rotateY(465deg); opacity:0 }
 }
-@media(prefers-reduced-motion:reduce) { .radio-petals,.petal-switch { display:none } }
+@media(prefers-reduced-motion:reduce) { .radio-petals,.scene-tools .petal-switch { display:none } }

@@ -79,10 +79,15 @@ function normalizeAudioFile(file: File) {
     return file;
   }
 
-  return new File([file], file.name, {
+  const normalized = new File([file], file.name, {
     type,
     lastModified: file.lastModified,
   });
+  // Rewrapping a file for a corrected MIME type drops its directory information.
+  if (file.webkitRelativePath) {
+    Object.defineProperty(normalized, 'webkitRelativePath', { value: file.webkitRelativePath });
+  }
+  return normalized;
 }
 
 function normalizeMimeType(name: string, type: string) {

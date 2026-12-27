@@ -1,0 +1,312 @@
+/* Daylight paper and dark ink. Keep elevation for controls that float over the page. */
+:root {
+  --paper: #141519;
+  --ink: #faf8f2;
+  --quiet: #aaa9af;
+  --rule: #ffffff1a;
+  --tint: #ffffff0b;
+  --bar: #191a20e8;
+  --hot: #ffbb8c;
+  --accent: var(--hot);
+  --accent-soft: #ffbd8f18;
+  --accent-ink: #16171c;
+  --bg-page: var(--paper);
+  --text-primary: var(--ink);
+  --text-secondary: var(--quiet);
+  --serif: "Songti SC","STSong","SimSun",serif;
+}
+:root[data-theme='day'] {
+  --paper: #f9f8f5;
+  --ink: #222326;
+  --quiet: #716e6a;
+  --rule: #2928251c;
+  --tint: #3429210a;
+  --bar: #fcfbf8e8;
+  --hot: #a13f26;
+  --accent: var(--hot);
+  --accent-soft: #ac431310;
+  --accent-ink: white;
+  --bg-page: var(--paper);
+  --text-primary: var(--ink);
+  --text-secondary: var(--quiet);
+}
+html .app-shell { padding-top:env(safe-area-inset-top); padding-inline:max(5vw,env(safe-area-inset-left),env(safe-area-inset-right)) }
+.player-page { max-width:1260px }
+.ambient-canvas { opacity:.13 }
+.site-header, .library, .radio-library, .pod-tools, .pod-shows button, .pod-list, .radio-kind {
+  background:transparent; border:0; box-shadow:none; backdrop-filter:none; border-radius:0; padding:0;
+}
+.site-header {
+  top:0; min-height:86px; margin:0 0 4px; padding-block:10px;
+  gap:clamp(24px,4vw,68px); grid-template-columns:auto 1fr auto;
+  background:color-mix(in srgb,var(--paper) 85%,transparent); backdrop-filter:var(--blur-sm);
+  box-shadow:0 -40px 0 var(--paper);
+}
+[data-glass='off'] .site-header,[data-glass='off'] .dock { background:var(--paper) }
+.site-title { gap:12px; font-size:18px; letter-spacing:.025em; font-weight:700 }
+.record-logo,.record-jacket:after {
+  display:block; border-radius:50%; width:34px; aspect-ratio:1;
+  background:
+    radial-gradient(circle,#1c191a 0 5%,#ef875c 6% 28%,transparent 29%),
+    repeating-radial-gradient(circle,#fff1 0 .6px,transparent .8px 2.3px),
+    conic-gradient(from 18deg,#101012,#5a5655 13%,#17171a 27% 47%,#474648 63%,#141315 80%);
+  box-shadow:inset 0 0 0 1px #ffffff20,0 2px 4px #0002;
+}
+.nav-stack,.primary-nav,.radio-kind,.library-import,.preference,.rename,.episode-tools,.episode-tools label {
+  display:flex; align-items:center
+}
+.nav-stack { gap:24px; min-width:0 }
+.primary-nav { gap:30px; background:none; padding:0 }
+.nav-stack .primary-nav a { padding:0; font-size:15px; font-weight:500; gap:5px }
+.nav-stack .primary-nav a[aria-current] { box-shadow:none; background:none; font-weight:650; color:var(--ink) }
+.nav-stack .primary-nav a[aria-current]:after {
+  display:block; height:2px; left:0; bottom:-3px; width:100%; background:var(--hot);
+}
+.nav-stack .primary-nav a > svg:first-child { display:block; width:14px; color:var(--hot) }
+.nav-stack .radio-kind { margin:0; padding-left:22px; border-left:1px solid var(--rule); gap:20px }
+.nav-stack .radio-kind a { padding:2px 0; font-size:14px; font-weight:500; min-width:0; white-space:nowrap; background:none; box-shadow:none }
+html .nav-stack .radio-kind a[aria-current] { color:var(--hot); font-weight:650 }
+.header-actions { gap:4px }
+.header-actions .header-search-button { background:var(--tint); color:var(--quiet); border:0; height:36px; margin-right:7px; border-radius:10px }
+.header-search-button kbd { margin-left:9px; padding:1px 4px; background:none; border:1px solid var(--rule); font:11px/1.4 "Segoe UI",sans-serif }
+.header-actions button:hover { color:var(--hot) }
+
+/* Give the original artwork one continuous edge. */
+html .hero { border-radius:18px; min-height:clamp(320px,27vw,390px); padding:38px 5%; box-shadow:none; background-color:#181920 }
+.hero::after { border-color:#ffffff17 }
+html .local-hero::before {
+  background:linear-gradient(90deg,#0d1019e8 0%,#12141fbd 27%,#10111c4d 52%,transparent 75%),
+    url(/radio/turntable.webp) 50% 49% / cover;
+}
+html .hero h1 { font-weight:650; letter-spacing:-.025em; line-height:1.17; margin:15px 0 11px }
+html .local-hero h1 { color:#fffaf2; font-size:clamp(34px,3.5vw,56px) }
+html .local-hero .long-title { font-size:clamp(27px,2.75vw,40px) }
+html .empty-hero h1 { font:500 clamp(38px,4.1vw,64px)/1.26 var(--serif); letter-spacing:.04em }
+html .local-hero .hero-detail { color:#f5f1e5d6; font-size:14px; letter-spacing:.02em }
+.local-hero .hero-eyebrow,.local-hero .playlist-picker-trigger {
+  color:#ffd6ad; padding:0; background:none; box-shadow:none; border:0; gap:9px; font-size:13px; letter-spacing:.09em;
+}
+.local-hero .first-actions,.local-hero .hero-actions { margin-top:28px; gap:12px }
+.local-hero .first-actions > button,.local-hero .hero-actions button {
+  display:inline-flex; justify-content:center; align-items:center; gap:8px;
+  border:1px solid #fff4; border-radius:30px; color:white; padding:0 21px; font-size:14px; font-weight:550;
+  background:#16161a36; box-shadow:none; backdrop-filter:var(--blur-sm); min-height:43px;
+}
+.local-hero .first-actions > .primary-action,.local-hero .hero-actions .primary-action {
+  color:#18181b; background:#fffaf2; border-color:transparent; font-weight:650;
+}
+.local-hero :is(.hero-actions,.first-actions) button:hover { background:#ffffff36 }
+.local-hero :is(.hero-actions,.first-actions) button.primary-action:hover { background:#ffe2c7; color:#18181b }
+html .radio-hero { background:#242530 }
+[data-theme=day] .radio-hero { background:#fff3e9 }
+.radio-hero .hero-eyebrow { color:var(--hot) }
+.scene-tools button { background:#14171e63; border:1px solid #ffffff50 }
+
+/* Library */
+.player-layout { gap:24px }
+.library,.radio-library { margin-inline:3px; padding:0 }
+.library-tools { min-height:56px; border-color:var(--rule) }
+.playlist-switcher-track { gap:30px }
+.playlist-tab,.empty-library .playlist-tab { padding:6px 0 13px }
+.playlist-tab.is-active .playlist-tab-main { color:var(--ink) }
+.playlist-tab-main { font-size:16px }
+.playlist-tab-main small { font-size:12px; color:var(--quiet) }
+.library-import { flex:none; gap:18px; color:var(--quiet) }
+.library-import button:hover { color:var(--hot) }
+.library-import .add-active { height:36px; margin:0; color:var(--ink); background:var(--tint); border:0; border-radius:9px }
+.empty-library .library-tools { border-bottom:1px solid var(--rule) }
+.empty-library .playlist-tab-main { font-size:20px; font-weight:650 }
+.empty-library .library { padding:0 }
+.empty-sleeve {
+  display:flex; align-items:center; justify-content:center; gap:55px; padding:clamp(45px,7vh,85px) 0; width:100%; text-align:left;
+}
+.record-jacket { display:block; position:relative; width:91px; aspect-ratio:1; isolation:isolate; transform:rotate(-7deg) }
+.record-jacket:before {
+  content:""; position:absolute; inset:0; border-radius:3px; box-shadow:0 7px 16px #251a1729;
+  background:linear-gradient(90deg,#150e0d40 1%,#ffffff36 3%,transparent 5%),url(/radio/turntable.webp) 21% 45% / cover;
+}
+.record-jacket:after { content:""; position:absolute; left:44%; width:92%; top:6%; z-index:-1 }
+.empty-sleeve strong { font-weight:600; font-size:17px }
+.empty-sleeve small { display:block; margin-top:6px; font-size:13px; color:var(--quiet) }
+.views { gap:14px; margin:17px 0 10px; flex-wrap:nowrap; overflow:auto; scrollbar-width:none }
+.views button { white-space:nowrap; font-size:14px; border-radius:8px; padding-inline:11px }
+.views button[aria-pressed=true] { background:var(--tint); color:var(--ink) }
+.playlist-heading { margin:16px 0 9px }
+.song-row { border-radius:10px; padding:0 13px; gap:10px }
+.song-row.is-current { box-shadow:none; background:var(--accent-soft) }
+.song-main h3 { font-size:15px }
+.song-main p { color:var(--quiet) }
+.song-main { min-width:0; grid-template-columns:minmax(28px,auto) minmax(0,1fr) 64px }
+.song-length { font-size:13px; font-variant-numeric:tabular-nums; text-align:right; margin-right:12px; color:var(--quiet) }
+.playlist-shell { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center }
+.playlist-shell > * { grid-column:1 / -1; min-width:0 }
+.playlist-shell > .views { grid-column:1; margin:14px 0 }
+.playlist-shell > .playlist-heading { grid-column:2; grid-row:1; margin:0 }
+.playlist-heading > div:first-child { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%) }
+.playlist-shell > .chip { justify-self:start; margin-bottom:8px }
+.tap-copy { display:none }
+.empty-sleeve:hover strong { color:var(--hot) }
+@media (pointer:coarse), (max-width:670px) {
+  .drag-copy { display:none }
+  .tap-copy { display:inline }
+}
+@media (max-width:840px) {
+  .playlist-shell { display:block }
+  .playlist-shell > .views { margin:10px 0 2px }
+  .playlist-shell > .playlist-heading { margin:0 0 5px; justify-content:flex-end }
+}
+@media (max-width:670px) {
+  .song-length { display:none }
+}
+.song-row .song-play { border-radius:7px }
+.playlist { scrollbar-color:var(--rule) transparent }
+.library .selection-bar { flex-wrap:wrap }
+.dock {
+  background:var(--bar); box-shadow:0 9px 32px #14121918,0 2px 5px #14121908;
+  border-radius:18px; border-color:var(--rule); width:min(1120px,92vw);
+}
+html .dock .buttons .round,html .radio-controls .play-button { background:var(--ink); color:var(--paper); box-shadow:none }
+html .dock .buttons .round:hover,html .radio-controls .play-button:hover { background:var(--hot); color:var(--accent-ink) }
+.radio-toolbar { border-color:var(--rule) }
+.radio-tabs button { font-size:15px }
+.station-grid { gap:7px 18px }
+.station-tune { gap:13px }
+.station-cover { border-radius:9px; width:60px }
+.station-text strong { font-size:15px }
+.station-text small { color:var(--quiet) }
+.station:not(.selected):hover,.pod-shows button:not([aria-pressed=true]):hover { background:var(--tint) }
+.station.selected { border-radius:12px }
+.radio-tools { gap:16px }
+.station-filter,.pod-search { border-radius:10px; background:var(--tint); box-shadow:none; border:0 }
+
+/* Podcasts */
+.pod-tools { padding-bottom:12px; border-bottom:1px solid var(--rule) }
+.pod-tools > div button { font-size:17px }
+.pod-topics { gap:10px; margin:14px 0 }
+.pod-shows { gap:16px; margin-bottom:20px }
+.pod-shows button { border-radius:10px; padding:7px; min-width:0; flex-basis:190px }
+.pod-shows button[aria-pressed=true] { background:var(--tint) }
+.pod-art { border-radius:9px }
+.pod-initial { display:grid; width:100%; height:100%; place-items:center; font:600 25px var(--serif); color:#fff7ea }
+.pod-feature .pod-initial { font-size:clamp(32px,5vw,64px) }
+.pod-feature .pod-art { margin:0; transform:rotate(2deg) }
+.pod-feature > div { z-index:1 }
+.pod-feature > div > div { flex-wrap:wrap }
+html .pod-feature { box-shadow:none; border-radius:17px }
+.pod-heading { margin:22px 0 10px; gap:18px }
+.episode-tools { margin-left:auto; gap:16px; color:var(--quiet) }
+.episode-tools label { background:var(--tint); padding:0 12px; gap:8px; border-radius:8px }
+.episode-tools input { width:160px; min-width:0; padding:9px 0; background:none; border:0; font-size:14px }
+.pod-list { padding:0 }
+.pod-list li { border-color:var(--rule) }
+.sheet { border-radius:19px }
+.preference { width:100%; text-align:left; gap:14px; padding:16px 0; font-size:15px }
+.preference + .preference { border-top:1px solid var(--rule) }
+.preference span { flex:1 }
+.preference small { display:block; color:var(--quiet); margin-top:3px }
+.preference i { display:grid; place-items:center; width:22px; height:22px; border:1px solid var(--rule); border-radius:6px }
+.preference[aria-pressed=true] i { color:var(--accent-ink); background:var(--hot) }
+.rename { gap:10px; margin-top:20px }
+.rename input { flex:1; min-width:0; border-radius:10px; cursor:text }
+
+@media (max-width:1130px) {
+  .site-header { gap:24px; min-height:75px }
+  .nav-stack,.primary-nav { gap:21px }
+  .nav-stack .radio-kind { gap:15px; padding-left:16px }
+  .nav-stack .radio-kind svg { display:none }
+  .header-actions { gap:0 }
+  .header-actions .header-search-button { width:36px; margin-right:1px; padding:0; justify-content:center }
+  .header-search-button span,.header-search-button kbd { display:none }
+  .local-hero .hero-actions button { padding-inline:14px }
+}
+@media (max-width:890px) {
+  html .app-shell { padding-inline:3.5vw }
+  .site-header { gap:15px }
+  .site-title { font-size:15px; gap:7px }
+  .record-logo { width:28px }
+  .nav-stack,.primary-nav { gap:15px }
+  .nav-stack .primary-nav a { font-size:14px }
+  .nav-stack .radio-kind { padding-left:12px; gap:12px }
+  .header-actions button:is(.theme-switch,.feedback-entry,.header-search-button) { width:33px }
+  .local-hero .hero-actions button,.local-hero .first-actions > button { padding-inline:12px; font-size:13px }
+  .local-hero .hero-actions { gap:7px }
+  .local-hero .hero-content { width:58% }
+  .radio-tabs { gap:16px }
+  .playlist-heading { gap:6px }
+}
+@media (max-width:750px) {
+  .site-header { grid-template-columns:1fr auto; gap:8px; padding:10px 0 13px; margin:0 0 4px }
+  .nav-stack { grid-row:2; grid-column:1/-1; gap:19px }
+  .nav-stack .primary-nav { gap:23px }
+  .nav-stack .primary-nav a { font-size:16px; min-height:33px }
+  .nav-stack .radio-kind { padding-left:17px; gap:16px }
+  .nav-stack .radio-kind a { font-size:14px }
+  .radio-tools { gap:12px }
+  .radio-toolbar { gap:7px }
+  .header-actions .header-search-button { background:none }
+  .pod-heading { flex-wrap:wrap; gap:4px 12px }
+  .episode-tools { order:3; width:100%; gap:8px }
+  .episode-tools label { flex:1; min-width:0 }
+  .episode-tools input { width:100% }
+}
+@media (max-width:670px) {
+  html .app-shell { padding-inline:max(4vw,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  .site-title { font-size:15px }
+  .site-title .record-logo { width:26px }
+  .header-actions button:is(.theme-switch,.feedback-entry,.header-search-button) { width:34px; height:34px }
+  html .hero { padding:0 5% 20px; min-height:0; border-radius:15px }
+  html .local-hero::before {
+    background:linear-gradient(0deg,#17171e 0%,#17171ef2 33%,#17171e7d 51%,transparent 75%),
+      url(/radio/turntable.webp) 68% top / auto max(63%,210px) no-repeat;
+  }
+  .hero.local-hero .hero-content { width:100%; margin-top:clamp(114px,36vw,200px) }
+  .hero.radio-hero .hero-content { margin-top:clamp(137px,43vw,220px) }
+  html .hero h1,html .empty-hero h1 { font-size:clamp(27px,7.4vw,36px); margin:6px 0 }
+  html .local-hero .long-title { font-size:23px }
+  html .local-hero .hero-detail { font-size:12px; min-height:20px }
+  .local-hero .hero-eyebrow,.local-hero .playlist-picker-trigger { font-size:12px; min-height:23px }
+  .local-hero .first-actions,.local-hero .hero-actions { margin-top:17px; gap:8px }
+  .local-hero .first-actions > button,.local-hero .hero-actions button { min-height:38px; padding-inline:13px; font-size:12px; gap:5px }
+  .local-hero .first-actions > button { padding-inline:17px; font-size:13px }
+  .local-hero .first-actions svg { width:16px }
+  .player-layout { gap:18px }
+  .library,.radio-library { margin-inline:0; padding:0 }
+  .empty-library .playlist-tab-main { font-size:17px }
+  .playlist-tab-main { font-size:14px; gap:5px }
+  .playlist-switcher-track { gap:17px }
+  .library-import { gap:10px }
+  .library-import .add-active { font-size:12px; padding-inline:8px; height:31px }
+  .empty-sleeve { gap:32px; padding:46px 0 }
+  .record-jacket { width:58px }
+  .empty-sleeve strong { font-size:15px }
+  .empty-sleeve small { font-size:12px }
+  .views { gap:0; margin-top:12px }
+  .views button { font-size:12px; padding:0 6px }
+  .playlist-heading { margin:10px 0 4px }
+  .song-row { padding:0 3px; gap:2px }
+  .song-main h3 { font-size:14px }
+  .radio-library { margin-top:10px }
+  .radio-tabs { gap:4px }
+  .radio-tabs button { font-size:13px; min-height:43px }
+  .radio-tools { gap:6px }
+  .radio-toolbar { gap:0 }
+  .station-grid { gap:7px }
+  .station-text strong { font-size:13px }
+  .radio-hero .hero-eyebrow { font-size:12px }
+  .dock { width:96vw; border-radius:14px }
+  .pod-topics { gap:0; margin:10px 0 }
+  .pod-shows { gap:7px; margin:8px 0 12px }
+  .pod-shows button { flex-basis:76px; padding:6px }
+  .pod-tools > div button { font-size:15px }
+  .pod-shows .pod-art { border-radius:8px }
+}
+@media (max-width:370px) {
+  .site-title { font-size:13px; gap:5px }
+  .record-logo { width:23px }
+  .header-actions button:is(.theme-switch,.feedback-entry,.header-search-button) { width:30px }
+  .nav-stack,.nav-stack .primary-nav { gap:14px }
+  .nav-stack .primary-nav a { font-size:14px }
+  .nav-stack .radio-kind { padding-left:12px; gap:12px }
+  .local-hero .first-actions > button,.local-hero .hero-actions button { padding-inline:10px }
+  .views button { padding-inline:4px }
+}

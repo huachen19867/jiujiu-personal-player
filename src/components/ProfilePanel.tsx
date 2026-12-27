@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { asset } from '../lib/publicAsset';
 import { useState, useEffect, useRef } from 'react';
 import { Copy, Github, MessageCircle, QrCode, X } from 'lucide-react';
@@ -14,7 +15,7 @@ export function ProfilePanel() {
   useEffect(() => {
     if (!isFeedbackOpen) return;
     function dismiss(event: PointerEvent) {
-      if (!panel.current?.contains(event.target as Node)) setIsFeedbackOpen(false);
+      if (!isQrOpen && !panel.current?.contains(event.target as Node)) setIsFeedbackOpen(false);
     }
     function escape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -100,15 +101,18 @@ export function ProfilePanel() {
           </div>
         </div>
       ) : null}
-      {isQrOpen ? (
-        <div className="feedback-qr-modal" role="dialog" aria-label="微信公众号二维码">
-          <button type="button" aria-label="关闭二维码" onClick={() => setIsQrOpen(false)}>
-            <X aria-hidden="true" size={18} />
-          </button>
-          <img src={asset('/feedback-qr.jpg')} alt="陈化AI札记微信公众号二维码" />
-          <p>长按识别二维码</p>
-        </div>
-      ) : null}
+      {isQrOpen
+        ? createPortal(
+            <div className="feedback-qr-modal" role="dialog" aria-label="微信公众号二维码">
+              <button type="button" aria-label="关闭二维码" onClick={() => setIsQrOpen(false)}>
+                <X aria-hidden="true" size={18} />
+              </button>
+              <img src={asset('/feedback-qr.jpg')} alt="陈化AI札记微信公众号二维码" />
+              <p>长按识别二维码</p>
+            </div>,
+            document.body,
+          )
+        : null}
     </nav>
   );
 }

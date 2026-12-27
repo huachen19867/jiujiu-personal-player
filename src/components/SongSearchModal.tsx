@@ -1,3 +1,4 @@
+import { ListPlus } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Play, Plus, Search, X } from 'lucide-react';
 import { formatDuration } from '../lib/format';
@@ -14,6 +15,7 @@ interface SongSearchModalProps {
   isPlaying: boolean;
   totalSongCount: number;
   onClose: () => void;
+  enqueue: (id: string) => void;
   onPlaySong: (playlistId: string, songId: string) => void;
   onAddSongToPlaylist: (
     targetPlaylistId: string,
@@ -30,6 +32,7 @@ export function SongSearchModal({
   isPlaying,
   totalSongCount,
   onClose,
+  enqueue,
   onPlaySong,
   onAddSongToPlaylist,
 }: SongSearchModalProps) {
@@ -181,11 +184,7 @@ export function SongSearchModal({
             <div className="search-empty-state">
               <p className="search-empty-hint">没有找到和「{trimmedQuery}」相关的歌。</p>
               {scope === 'active' ? (
-                <button
-                  className="search-fallback-btn"
-                  type="button"
-                  onClick={() => setScope('all')}
-                >
+                <button className="search-fallback-btn" type="button" onClick={() => setScope('all')}>
                   去全部歌单里搜一搜
                 </button>
               ) : null}
@@ -227,10 +226,23 @@ export function SongSearchModal({
                               {item.song.artist ? <span>{item.song.artist}</span> : null}
                               {item.song.duration ? <span>{formatDuration(item.song.duration)}</span> : null}
                               {isCurrent ? (
-                                <span className="search-result-playing">{isPlaying ? '正在播放' : '当前歌曲'}</span>
+                                <span className="search-result-playing">
+                                  {isPlaying ? '正在播放' : '当前歌曲'}
+                                </span>
                               ) : null}
                             </span>
                           </span>
+                        </button>
+                        <button
+                          className="search-add-btn"
+                          disabled={isCurrent}
+                          aria-label={'下一首播放 ' + item.song.name}
+                          onClick={() => {
+                            enqueue(item.song.id);
+                            setFeedback('下一首播放 · ' + item.song.name);
+                          }}
+                        >
+                          <ListPlus size={18} />
                         </button>
                         <button
                           className={isPickerOpen ? 'search-add-btn is-open' : 'search-add-btn'}
@@ -244,7 +256,11 @@ export function SongSearchModal({
                       </div>
 
                       {isPickerOpen ? (
-                        <div className="search-playlist-picker" role="group" aria-label={`选择要添加「${item.song.name}」的歌单`}>
+                        <div
+                          className="search-playlist-picker"
+                          role="group"
+                          aria-label={`选择要添加「${item.song.name}」的歌单`}
+                        >
                           <span className="search-picker-label">添加到歌单</span>
                           <div className="search-picker-options">
                             {editablePlaylists.map((playlist) => {

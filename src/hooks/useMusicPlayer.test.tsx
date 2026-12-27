@@ -1002,4 +1002,30 @@ describe('useMusicPlayer', () => {
 
     expect(result.current.errorMessage).toBeNull();
   });
+
+ it('consumes priority before returning to the displayed queue',async()=>{
+ const {result}=renderHook(()=>useMusicPlayer())
+ act(()=>result.current.addSongs(['a','b','c'].map(id=>makeSong(id))))
+ act(()=>result.current.enqueue('c'))
+ expect(result.current.queue.map(e=>e.song.id)).toEqual(['a','c','b'])
+ await act(async()=>{await result.current.play()})
+ await act(async()=>audioInstances[0].dispatch('ended'))
+ expect(result.current.currentSong?.id).toBe('c')
+ expect(result.current.upNextIds).toEqual([])
+ await act(async()=>result.current.next())
+ expect(result.current.currentSong?.id).toBe('b')
+ })
+ it('keeps the playhead when liking or reading metadata and stops at end',async()=>{
+ const {result}=renderHook(()=>useMusicPlayer(undefined,()=>true))
+ act(()=>result.current.addSongs([makeSong('a'),makeSong('b')]))
+ await act(async()=>{await result.current.play()})
+ const a=audioInstances[0];a.currentTime=9
+ act(()=>result.current.like(result.current.currentSong!))
+ act(()=>result.current.updateTags(result.current.currentSong!.file!,{album:'test'}))
+ expect(a.currentTime).toBe(9)
+ expect(result.current.currentSong?.liked).toBe(true)
+ act(()=>a.dispatch('ended'))
+ expect(result.current.isPlaying).toBe(false)
+ expect(result.current.currentSong?.id).toBe('a')
+ })
 });

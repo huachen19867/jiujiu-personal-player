@@ -7,9 +7,9 @@ const themeKey = 'jiujiu.appearance';
 export function ThemeSwitch() {
   const [day, setDay] = useState(() => {
     try {
-      return localStorage.getItem(themeKey) === 'day';
+      return localStorage.getItem(themeKey) !== 'night';
     } catch {
-      return false;
+      return true;
     }
   });
 

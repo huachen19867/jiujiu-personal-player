@@ -1,9 +1,17 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="day">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#181b25" />
+    <meta name="theme-color" content="#fff8ef" />
+    <script>
+      try {
+        if (localStorage.getItem('jiujiu.appearance') === 'night') {
+          document.documentElement.dataset.theme = 'night';
+          document.querySelector('meta[name="theme-color"]').content = '#181b25';
+        }
+      } catch {}
+    </script>
     <meta name="description" content="99新自用唱机 · 本地音乐、花音电台和播客，打开即可使用。" />
     <link rel="icon" type="image/png" href="./public/favicon.png" />
     <title>99新自用唱机 · 花音电台</title>

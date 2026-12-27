@@ -1,3 +1,4 @@
+import { ramp, cancelRamp } from '../lib/fade';
 import { asset, enhanced } from '../lib/publicAsset';
 import { watchSong } from './metadata';
 import type { RadioPlayer, Station } from './types';
@@ -126,20 +127,24 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
       /Edg\//.test(navigator.userAgent) &&
       window.MediaSource?.isTypeSupported?.('audio/mpeg');
     let liveAt: number | undefined;
-    audio.volume = volume;
+    audio.volume = 0;
     audio.muted = muted;
+    let retired = false;
     retire = () => {
-      if (signal.aborted) return;
+      if (retired) return;
+      retired = true;
       current = undefined;
       audio.onerror = audio.onended = audio.onwaiting = audio.onplaying = audio.onpause = null;
-      controller.abort();
-      audio.pause();
-      audio.removeAttribute?.('src');
-      audio.load?.();
+      ramp(audio, 0, () => {
+        controller.abort();
+        audio.pause();
+        audio.removeAttribute?.('src');
+        audio.load?.();
+      });
     };
 
     function fail(reason: string, error?: unknown) {
-      if (signal.aborted) return;
+      if (retired) return;
       window.clearTimeout(watchdog);
       retire();
       if (error && typeof error === 'object' && 'name' in error && error.name === 'NotAllowedError') {
@@ -180,11 +185,19 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
     audio.onplaying = () => {
       if (signal.aborted) return;
       window.clearTimeout(watchdog);
+      ramp(audio, volume);
       events.status('直播中');
       if (signal.aborted || liveAt !== undefined) return;
       liveAt = Date.now();
       try {
-        watchSong(station, events.title, signal, url === relay);
+        watchSong(
+          station,
+          (title) => {
+            if (!retired) events.title(title);
+          },
+          signal,
+          url === relay,
+        );
       } catch {
         /* Metadata is optional. */
       }
@@ -193,7 +206,7 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
     async function start() {
       if (hls && !audio.canPlayType('application/vnd.apple.mpegurl')) {
         const Hls = await loadHls();
-        if (signal.aborted) return;
+        if (retired) return;
         if (!Hls.isSupported()) {
           fail('此浏览器无法播放 HLS 直播');
           return;
@@ -210,7 +223,7 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
       } else {
         audio.src = url;
       }
-      if (!signal.aborted) await audio.play();
+      if (!retired) await audio.play();
     }
     wait();
     void start().catch((error) => fail('直播流无法播放', error));
@@ -226,6 +239,7 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
       volume = level;
       muted = isMuted;
       if (current) {
+        cancelRamp(current);
         current.volume = level;
         current.muted = isMuted;
       }

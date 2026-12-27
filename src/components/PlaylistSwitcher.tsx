@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { FileMusic, FolderOpen, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { AUTO_LOCAL_PLAYLIST_ID } from '../lib/storage';
 import type { PlaylistGroup } from '../types/music';
+import { Overlay } from './Overlay';
 
 interface PlaylistSwitcherProps {
+  pickFolder?: () => void;
   playlists: PlaylistGroup[];
   activePlaylistId: string;
   notice: string | null;
@@ -20,6 +22,7 @@ interface PlaylistSwitcherProps {
 }
 
 export function PlaylistSwitcher({
+  pickFolder,
   playlists,
   activePlaylistId,
   notice,
@@ -35,6 +38,8 @@ export function PlaylistSwitcher({
   onRenamePlaylist,
 }: PlaylistSwitcherProps) {
   const rootRef = useRef<HTMLElement>(null);
+  const [editing, setEditing] = useState<{id: string; name: string}>();
+  const empty = !playlists.some((p) => p.songs.length);
   const [actionPlaylistId, setActionPlaylistId] = useState<string | null>(null);
   const [importMenuPlaylistId, setImportMenuPlaylistId] = useState<string | null>(null);
 
@@ -139,7 +144,7 @@ export function PlaylistSwitcher({
                       <input
                         aria-label={`给${playlist.name}添加歌曲`}
                         type="file"
-                        accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape"
+                        accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape,.lrc"
                         multiple
                         onChange={(event) => {
                           if (event.currentTarget.files) {
@@ -157,12 +162,7 @@ export function PlaylistSwitcher({
                     className="playlist-tab-action playlist-tab-rename"
                     type="button"
                     aria-label={`重命名 ${playlist.name}`}
-                    onClick={() => {
-                      const nextName = window.prompt('重命名歌单', playlist.name);
-                      if (nextName !== null) {
-                        onRenamePlaylist(playlist.id, nextName);
-                      }
-                    }}
+                    onClick={() => setEditing({ id: playlist.id, name: playlist.name })}
                   >
                     <Pencil aria-hidden="true" size={13} />
                   </button>
@@ -171,13 +171,41 @@ export function PlaylistSwitcher({
             );
           })}
         </div>
-        {activePlaylistId !== AUTO_LOCAL_PLAYLIST_ID && (
-          <button className="add-active" type="button" onClick={onQuickImport}>
-            <Plus size={16} />
-            添加歌曲
-          </button>
+        {!empty && activePlaylistId !== AUTO_LOCAL_PLAYLIST_ID && (
+          <div className="library-import">
+            {pickFolder && (
+              <button type="button" onClick={pickFolder} title="选择文件夹" aria-label="选择文件夹">
+                <FolderOpen size={18} />
+              </button>
+            )}
+            <button className="add-active" type="button" onClick={onQuickImport}>
+              <Plus size={16} />添加歌曲
+            </button>
+          </div>
         )}
       </div>
+      {empty && !nativeAudioImportSupported && (
+        <button type="button" className="empty-sleeve" onClick={onQuickImport}>
+          <span className="record-jacket" aria-hidden="true" />
+          <span><strong><span className="drag-copy">把音乐拖到这里</span><span className="tap-copy">点此选择音乐</span></strong>
+            <small>同名的 LRC 歌词会自动匹配</small></span>
+        </button>
+      )}
+      {editing && (
+        <Overlay title="重命名歌单" close={() => setEditing(undefined)}>
+          <form className="rename" onSubmit={(e) => {
+            e.preventDefault();
+            if (!editing.name.trim()) return;
+            onRenamePlaylist(editing.id, editing.name.trim());
+            setEditing(undefined);
+          }}>
+            <input autoFocus aria-label="歌单名称" value={editing.name} required
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            <button type="submit" className="chip primary-action" disabled={!editing.name.trim()}>保存</button>
+          </form>
+        </Overlay>
+      )}
       {notice ? (
         <p className="playlist-switcher-notice" role="status">
           {notice}

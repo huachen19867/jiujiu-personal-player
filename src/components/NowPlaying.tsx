@@ -109,7 +109,7 @@ export function NowPlaying({
             本地唱片架
           </div>
           <h1>从一首歌开始</h1>
-          <p className="hero-detail">选几首喜欢的歌，放进你的歌单。</p>
+          <p className="hero-detail">导入歌曲或专辑，建立你的私人曲库。</p>
         </>
       )}
     </section>

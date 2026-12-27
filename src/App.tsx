@@ -1,18 +1,26 @@
+import { SlidersHorizontal, Timer, Play, Repeat, Shuffle, Repeat1, ListRestart } from 'lucide-react';
+import { AmbientBackground, stationImage } from './components/AmbientBackground';
+import { QueueDrawer } from './components/QueueDrawer';
+import { ImmersivePlayer } from './components/ImmersivePlayer';
+import { Appearance, Settings } from './components/Settings';
+import { useArtwork, clearArtwork, fallback } from './hooks/useArtwork';
+import { useSleepTimer } from './hooks/useSleepTimer';
+import { transport, useTransport, type Source } from './hooks/useTransport';
+import { lyricKey, readLyrics } from './lib/lrcParser';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   AudioLines,
-  Disc3,
   FolderPlus,
+  FileMusic,
+  Mic2,
   Music2,
   Podcast,
   Pause,
   Plus,
-  Radio,
   Search,
-  SkipForward,
 } from 'lucide-react';
-import { RadioView, StationGrid, SongStar } from './components/RadioView';
+import { RadioView } from './components/RadioView';
 import { RadioShelf, RadioTrack } from './components/RadioLibrary';
 import { useRadio } from './radio/useRadio';
 import type { RadioPlayer, RadioEntry } from './radio/types';
@@ -25,40 +33,174 @@ import { TransportControls } from './components/TransportControls';
 import { ThemeSwitch } from './components/ThemeSwitch';
 import { APP_BRAND } from './config/brand';
 import { useMusicPlayer } from './hooks/useMusicPlayer';
-import { createSongFromNativeAudio, createSongsFromFiles } from './lib/musicFiles';
+import { createSongFromNativeAudio, createSongsFromFiles, isAudioFile } from './lib/musicFiles';
 import { getNativeMusicPicker } from './lib/nativeBridge';
 import { AUTO_LOCAL_PLAYLIST_ID } from './lib/storage';
 import './styles.css';
 import './radio.css';
 import './day.css';
 import './podcasts/podcasts.css';
-import { PodcastDock, PodcastView } from './podcasts/PodcastView';
+import './glass.css';
+import './player.css';
+import { PodcastView } from './podcasts/PodcastView';
 import { usePodcast, type PodcastPlayer } from './podcasts/usePodcast';
 
-function currentPage() {
+function currentPage(): Source {
   if (window.location.hash === '#radio/podcasts') return 'podcasts';
   return window.location.hash === '#radio' ? 'radio' : 'local';
 }
 
+function fileKey(file: File) {
+  return JSON.stringify([file.webkitRelativePath || file.name, file.size, file.lastModified]);
+}
+
 function App() {
-  const player = useMusicPlayer(() => { radio.stop(); podcast.stop(); });
-  const radio: RadioPlayer = useRadio(() => { player.pause(); podcast.stop(); });
-  const podcast: PodcastPlayer = usePodcast(() => { player.pause(); radio.stop(); });
+  const [source, setSource] = useState<Source | null>(null);
+  const sleep: ReturnType<typeof useSleepTimer> = useSleepTimer(() => {
+    player.pause();
+    radio.stop();
+    podcast.stop();
+  });
+  function ended() {
+    if (!sleep.after) return false;
+    sleep.set(0);
+    return true;
+  }
+  const player = useMusicPlayer(
+    () => {
+      setSource('local');
+      radio.stop();
+      podcast.stop();
+    },
+    ended,
+    sleep.after && source !== 'podcasts',
+  );
+  const live = useRadio(() => {
+    setSource('radio');
+    if (sleep.after) sleep.set(0);
+    player.pause();
+    podcast.stop();
+  });
+  const radio: RadioPlayer = { ...live, timerMinutes: sleep.minutes, setTimer: sleep.set };
+  const podcast: PodcastPlayer = usePodcast(() => {
+    setSource('podcasts');
+    player.pause();
+    radio.stop();
+  }, ended);
   const [page, setPage] = useState(currentPage);
   const isPodcast = page === 'podcasts';
   const isRadio = page !== 'local';
+  const [lastRadioPage, setLastRadioPage] = useState(isPodcast ? '#radio/podcasts' : '#radio');
   const [radioSearch, setRadioSearch] = useState(false);
   const [radioTrack, setRadioTrack] = useState<RadioEntry | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const hero = useRef<HTMLDivElement>(null);
-  const [pastHero, setPastHero] = useState(false);
+  const [panel, setPanel] = useState('');
+  const [full, setFull] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [glass, setGlass] = useState(() => {
+    try {
+      return localStorage.getItem('jiujiu.glass') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [locate, setLocate] = useState(0);
+  const [lyrics, setLyrics] = useState(new Map<string, File>());
+  const [external, setExternal] = useState<{ file: File; text: string }>();
+  const [message, setMessage] = useState<{ text: string; undo?: () => void }>();
+  function toast(text: string, undo?: () => void) {
+    setMessage({ text, undo });
+  }
+  useEffect(() => {
+    if (message) {
+      const id = setTimeout(() => setMessage(undefined), message.undo ? 5000 : 2200);
+      return () => clearTimeout(id);
+    }
+  }, [message]);
+  const song = player.currentSong;
+  const art = useArtwork(song, player.updateTags);
+  useEffect(() => () => queueMicrotask(clearArtwork), []);
+  const key = lyricKey(song?.file?.webkitRelativePath?.replace(/\.[^.]+$/, '') || song?.name || '');
+  const file = lyrics.get(key) ?? lyrics.get(lyricKey(song?.name || ''));
+  useEffect(() => {
+    let active = true;
+    if (file)
+      readLyrics(file)
+        .then((text) => {
+          if (active) setExternal({ file, text });
+        })
+        .catch(() => toast('歌词读取失败'));
+    return () => {
+      active = false;
+    };
+  }, [file]);
+  // Keep pause/resume on the same track while browsing. Clear a paused selection on navigation.
+  const playing = podcast.active ? 'podcasts' : radio.active ? 'radio' : player.isPlaying ? 'local' : null;
+  const [dockSource, setDockSource] = useState<Source | null>(null);
+  useEffect(() => {
+    if (playing) setDockSource(playing);
+  }, [playing]);
+  const active = playing ?? dockSource ?? page;
+  const t = transport(active, player, radio, podcast, art.url);
+  const showDock = active === 'podcasts' ? !!podcast.item : active === 'radio' || !!song || !!player.totalSongCount;
+  const queue = !isRadio && active === 'local' && showDock
+    ? () => setPanel(panel === 'queue' ? '' : 'queue')
+    : undefined;
+  const expand = () => setFull((open) => !open && showDock);
+  useEffect(() => {
+    if (!showDock) setFull(false);
+  }, [showDock]);
+  const timer = () => setPanel('sleep');
+  const help = () => setPanel('help');
+  const focusCurrent = () => {
+    if (song) {
+      player.selectPlaylist(player.currentPlaylistId);
+      setLocate((n) => n + 1);
+    }
+  };
+  const toggleMute = useTransport(t, {
+    enabled: showDock,
+    expand,
+    queue,
+    help,
+    search: () => {
+      if (full) setFull(false);
+      if (!isRadio) setIsSearchOpen(true);
+      else if (isPodcast || radioSearch) {
+        const selector = isPodcast ? '#pod-search' : '.station-filter input';
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>(selector)?.focus());
+      } else setRadioSearch(true);
+    },
+    escape: () => {
+      if (isSearchOpen) return;
+      if (panel) setPanel('');
+      else if (full) setFull(false);
+      else setRadioSearch(false);
+    },
+  });
+  const mode = player.playbackMode;
+  const ModeIcon = { sequence: ListRestart, 'repeat-one': Repeat1, 'repeat-all': Repeat, shuffle: Shuffle }[mode];
+  const modeLabel = {
+    sequence: '顺序播放',
+    'repeat-one': '单曲循环',
+    'repeat-all': '列表循环',
+    shuffle: '随机播放',
+  }[mode];
 
   useEffect(() => {
     const changePage = () => {
-      setPage(currentPage());
-      setPastHero(false);
+      const next = currentPage();
+      setPage(next);
+      setDockSource(playing);
+      if (next !== 'local') setLastRadioPage(next === 'podcasts' ? '#radio/podcasts' : '#radio');
+      setDragging(false);
+      setMessage(undefined);
+      setFull(false);
+      setPanel('');
       setRadioTrack(null);
       setIsSearchOpen(false);
       setRadioSearch(false);
@@ -66,32 +208,50 @@ function App() {
     };
     window.addEventListener('hashchange', changePage);
     return () => window.removeEventListener('hashchange', changePage);
-  }, []);
+  }, [playing]);
 
-  useEffect(() => {
-    if (!hero.current || !window.IntersectionObserver) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setPastHero(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-    });
-    observer.observe(hero.current);
-    return () => observer.disconnect();
-  }, [page]);
   const nativeMusicPicker = getNativeMusicPicker();
   const nativeAudioImportSupported = Boolean(nativeMusicPicker);
   const nativeFolderImportSupported = Boolean(nativeMusicPicker?.pickAudioFolder);
   const nativeLibraryScanSupported = Boolean(nativeMusicPicker?.scanAudioFiles);
   const reauthorizationNotice = player.rememberedSongCount
-    ? `上次有 ${player.rememberedSongCount} 首旧版歌曲需要重新选一次；新版导入后会自动保留。`
+    ? `上次有 ${player.rememberedSongCount} 首歌曲需要重新选择文件或文件夹才能播放。`
     : null;
 
   const addFiles = (files: FileList | File[]) => {
-    const songs = createSongsFromFiles(files);
+    const items = Array.from(files);
+    const lrc = items.filter((f) => /\.lrc$/i.test(f.name));
+    if (lrc.length) {
+      setLyrics((old) => {
+        const next = new Map(old);
+        for (const f of lrc) next.set(lyricKey(f.webkitRelativePath || f.name), f);
+        return next;
+      });
+      if (lrc.length === items.length) toast('已读取 ' + lrc.length + ' 个歌词文件');
+    }
+    const seen = new Set(importTarget?.songs.flatMap((s) => s.file ? [fileKey(s.file)] : []));
+    let repeated = 0;
+    const songs = createSongsFromFiles(items.filter((f) => {
+      if (/\.lrc$/i.test(f.name) || !isAudioFile(f)) return false;
+      const id = fileKey(f);
+      if (seen.has(id)) { repeated++; return false; }
+      seen.add(id);
+      return true;
+    }));
+    if (repeated) {
+      toast((songs.length ? '加入 ' + songs.length + ' 首，' : '') + '已跳过 ' + repeated + ' 个重复文件');
+      if (!songs.length) { setNotice(null); return; }
+    }
+    if (!songs.length && lrc.length) {
+      setNotice(null);
+      return;
+    }
     if (!songs.length) {
       setNotice('没有找到可播放的音频文件。');
       return;
     }
 
-    player.addSongs(songs);
+    player.addSongs(songs, importTarget?.id);
     setNotice(null);
   };
 
@@ -170,40 +330,72 @@ function App() {
   const visiblePlaylists = player.playlistGroups.filter(
     (p) => nativeLibraryScanSupported || p.id !== AUTO_LOCAL_PLAYLIST_ID || p.songs.length > 0,
   );
-  const listening = podcast.active || radio.active || player.isPlaying;
-  const sourcePage = podcast.active ? 'podcasts' : radio.active ? 'radio' : 'local';
-  const showDock = listening && (sourcePage !== page || pastHero) && !(isPodcast && podcast.active);
-  const playingName = podcast.active ? podcast.item?.episode.title : radio.active ? radio.current.name : player.currentSong?.name;
-  const openPlayer = () => {
-    if (sourcePage !== page) window.location.hash = podcast.active ? 'radio/podcasts' : sourcePage;
-    document.documentElement.scrollTop = 0;
-  };
   const importMusic = () => {
     if (autoPlaylist) void scanNativeLibrary();
     else if (nativeAudioImportSupported) void importNativeFiles();
     else importInput.current?.click();
   };
+  const pickFolder = autoPlaylist ? undefined : nativeFolderImportSupported ? importNativeFolder :
+    !nativeAudioImportSupported && 'webkitdirectory' in HTMLInputElement.prototype
+      ? () => folderInput.current?.click() : undefined;
 
   return (
-    <main className="app-shell">
-      <div className="player-page">
+    <main
+      className={showDock ? 'app-shell' : 'app-shell without-dock'}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer.types.includes('Files')) {
+          e.dataTransfer.dropEffect = isRadio ? 'none' : 'copy';
+          setDragging(!isRadio);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (!isRadio && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+      }}
+    >
+      {dragging && (
+        <div className="file-drop" role="status">
+          <FileMusic size={36} />
+          <strong>松开即可导入{importTarget && '「' + importTarget.name + '」'}</strong>
+          <span>同名的 LRC 歌词会自动匹配</span>
+        </div>
+      )}
+      <AmbientBackground
+        url={isPodcast ? podcast.item?.show.image || fallback : isRadio ? stationImage(radio.current) : art.url}
+        station={page === 'radio' ? radio.current : undefined}
+        glass={glass}
+      />
+      <div className="player-page" inert={full}>
         <header className="site-header">
           <div className="site-title">
-            <span className="record-logo" aria-hidden="true">
-              <Disc3 size={32} />
-            </span>
+            <span className="record-logo" aria-hidden="true" />
             {APP_BRAND.displayName}
           </div>
-          <nav className="primary-nav" aria-label="主导航">
-            <a href="#local" aria-current={!isRadio ? 'page' : undefined}>
-              <Music2 size={18} />
-              本地音乐{player.isPlaying && <AudioLines size={15} />}
-            </a>
-            <a href={isPodcast || (!isRadio && podcast.active) ? "#radio/podcasts" : "#radio"} aria-current={isRadio ? 'page' : undefined}>
-              <Radio size={19} />
-              花音电台{(radio.active || podcast.active) && <AudioLines size={15} />}
-            </a>
-          </nav>
+          <div className="nav-stack">
+            <nav className="primary-nav" aria-label="主导航">
+              <a href="#local" aria-current={!isRadio ? 'page' : undefined}>
+                本地音乐{player.isPlaying && <AudioLines size={15} />}
+              </a>
+              <a href={lastRadioPage} aria-current={isRadio ? 'page' : undefined}>
+                花音电台{(radio.active || podcast.active) && <AudioLines size={15} />}
+              </a>
+            </nav>
+            {isRadio && (
+              <nav className="radio-kind" aria-label="花音电台内容">
+                <a href="#radio" aria-current={!isPodcast ? 'page' : undefined}>
+                  <Music2 size={16} />音乐
+                </a>
+                <a href="#radio/podcasts" aria-current={isPodcast ? 'page' : undefined}>
+                  <Podcast size={16} />播客
+                </a>
+              </nav>
+            )}
+          </div>
           <div className="header-actions">
             {!isPodcast && (
               <button
@@ -212,35 +404,53 @@ function App() {
                 aria-label={isRadio ? '搜索电台' : '搜索歌曲'}
                 aria-haspopup={isRadio ? undefined : 'dialog'}
                 aria-expanded={isRadio ? radioSearch : isSearchOpen}
-                onClick={() => isRadio ? setRadioSearch(!radioSearch) : setIsSearchOpen(true)}
+                onClick={() => (isRadio ? setRadioSearch(!radioSearch) : setIsSearchOpen(true))}
               >
                 <Search aria-hidden="true" size={18} />
                 <span>{isRadio ? '搜索电台、风格' : '搜索歌曲、歌手'}</span>
+                {!isRadio && <kbd>Ctrl K</kbd>}
               </button>
             )}
+            <button
+              className="theme-switch sleep-entry"
+              data-active={sleep.after || sleep.minutes > 0}
+              title={sleep.label}
+              aria-label={sleep.label}
+              onClick={timer}
+            >
+              <Timer size={19} />
+            </button>
             <ThemeSwitch />
+            <button className="theme-switch" title="外观与快捷键" aria-label="外观与快捷键"
+              onClick={() => setPanel('appearance')}>
+              <SlidersHorizontal size={18} />
+            </button>
             <ProfilePanel />
           </div>
         </header>
 
-        {isRadio && (
-          <nav className="radio-kind" aria-label="花音电台内容">
-            <a href="#radio" aria-current={!isPodcast ? 'page' : undefined}><Music2 size={16} />音乐</a>
-            <a href="#radio/podcasts" aria-current={isPodcast ? 'page' : undefined}><Podcast size={16} />播客</a>
-          </nav>
-        )}
+
         {isPodcast ? (
           <PodcastView player={podcast} />
         ) : isRadio ? (
           <RadioView
             radio={radio}
+            expand={active === 'radio' ? expand : undefined}
             heroRef={hero}
             searching={radioSearch}
             closeSearch={() => setRadioSearch(false)}
             openTrack={setRadioTrack}
+            shelf={radio.songs.length > 0 && (
+              <RadioShelf
+                radio={radio}
+                open={setRadioTrack}
+                playlists={player.playlistGroups}
+                play={player.playSongInPlaylist}
+              />
+            )}
           />
         ) : (
-          <div className="player-layout">
+          <div className={player.totalSongCount ? 'player-layout' : 'player-layout empty-library'}>
             <div className={player.totalSongCount ? 'hero local-hero' : 'hero local-hero empty-hero'} ref={hero}>
               <div className="hero-content">
                 <NowPlaying
@@ -259,44 +469,61 @@ function App() {
                       <Plus size={19} />
                       {autoPlaylist ? '扫描本机音乐' : '导入音乐'}
                     </button>
-                    {nativeFolderImportSupported && !autoPlaylist ? (
-                      <button onClick={importNativeFolder}>
+                    {pickFolder && (
+                      <button className="folder-action" onClick={pickFolder}>
                         <FolderPlus size={18} />
-                        选文件夹
+                        选择文件夹
                       </button>
-                    ) : (
-                      <a href="#radio">
-                        <Radio size={18} />
-                        听听电台
-                      </a>
                     )}
                   </section>
                 ) : (
-                  <TransportControls
-                    currentTime={player.currentTime}
-                    duration={player.duration}
-                    isPlaying={player.isPlaying}
-                    playbackMode={player.playbackMode}
-                    volume={player.volume}
-                    disabled={!player.currentSong}
-                    playDisabled={!player.canPlay}
-                    onTogglePlay={player.togglePlay}
-                    onNext={player.next}
-                    onPrevious={player.previous}
-                    onSeek={player.seek}
-                    onVolumeChange={player.setVolumeLevel}
-                    onCycleMode={player.cycleMode}
-                  />
+                  <div className="hero-actions">
+                    <button
+                      className="primary-action"
+                      disabled={!player.canPlay}
+                      aria-label={player.isPlaying ? '暂停' : '播放'}
+                      onClick={player.togglePlay}
+                    >
+                      {player.isPlaying ? (
+                        <Pause className="disc-pause-mark" size={16} />
+                      ) : (
+                        <Play className="disc-play-mark" size={16} />
+                      )}
+                      {player.isPlaying ? '暂停播放' : '开始播放'}
+                    </button>
+                    {active === 'local' && song && (
+                      <button onClick={expand} title="沉浸播放页 (L)">
+                        <Mic2 size={16} />
+                        歌词
+                      </button>
+                    )}
+                    <button aria-label={'播放模式：' + modeLabel} onClick={player.cycleMode}>
+                      <ModeIcon size={17} />
+                      {modeLabel}
+                    </button>
+                  </div>
                 )}
               </div>
+              {song && active === 'local' && art.url !== fallback && (
+                <button className="floating" onClick={expand} aria-label="展开黑胶歌词页">
+                  <span className="art" style={{ backgroundImage: 'url(' + art.url + ')' }} />
+                  <small><ArrowUpRight size={14} /> 全屏播放</small>
+                </button>
+              )}
             </div>
 
+            <input ref={folderInput} type="file" hidden multiple aria-label="选择音乐目录"
+              {...{ webkitdirectory: '' }}
+              onChange={(event) => {
+                if (event.currentTarget.files?.length) addFiles(event.currentTarget.files);
+                event.currentTarget.value = '';
+              }} />
             <input
               ref={importInput}
               type="file"
               hidden
               multiple
-              accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape"
+              accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.ape,.lrc"
               aria-label="导入本地文件"
               onChange={(event) => {
                 if (event.currentTarget.files?.length) addFiles(event.currentTarget.files);
@@ -304,15 +531,8 @@ function App() {
               }}
             />
             <div className="library">
-              {radio.songs.length > 0 && (
-                <RadioShelf
-                  radio={radio}
-                  open={setRadioTrack}
-                  playlists={player.playlistGroups}
-                  play={player.playSongInPlaylist}
-                />
-              )}
               <PlaylistSwitcher
+                pickFolder={pickFolder}
                 playlists={visiblePlaylists}
                 onQuickImport={importMusic}
                 activePlaylistId={player.activePlaylistId}
@@ -327,63 +547,61 @@ function App() {
                 onSelectPlaylist={player.selectPlaylist}
                 onRenamePlaylist={player.renamePlaylist}
               />
-              <Playlist
-                playlistName={player.activePlaylistName}
-                songs={player.songs}
-                currentSongId={player.currentSong?.id ?? null}
-                onPlaySong={player.playSong}
-                onRemoveSong={player.removeSong}
-                onRemoveSongs={player.removeSongs}
-                onClear={player.clearPlaylist}
-              />
+              <Playlist player={player} locate={locate} onLocate={focusCurrent} toast={toast} />
             </div>
-            {!player.totalSongCount && (
-              <section className="discovery" aria-label="电台精选">
-                <div className="discovery-head">
-                  <h2>电台精选</h2>
-                  <a href="#radio">
-                    全部电台 <ArrowUpRight size={16} />
-                  </a>
-                </div>
-                <StationGrid
-                  stations={['guofeng', 'jpop', 'peacefulpiano', 'lofi'].map(
-                    (id) => radio.stations.find((s) => s.id === id)!,
-                  )}
-                  radio={radio}
-                  preview
-                  onChoose={() => {
-                    window.location.hash = 'radio';
-                  }}
-                />
-              </section>
-            )}
           </div>
         )}
       </div>
-      {isPodcast && !showDock && <PodcastDock player={podcast} />}
-      {showDock && (
-        <aside className="mini-dock" aria-label="正在收听">
-          <button type="button" className="dock-track" onClick={openPlayer}>
-            {podcast.active ? <Podcast /> : radio.active ? <Radio /> : <Disc3 />}
-            <span>
-              <strong>{playingName}</strong>
-              <small>{podcast.active ? podcast.item?.show.name : radio.active ? radio.title || radio.status : player.currentPlaylistName}</small>
-            </span>
-          </button>
-          {radio.active && radio.title && radio.recent[0] && <SongStar radio={radio} entry={radio.recent[0]} />}
-          <button type="button" aria-label="暂停当前播放" onClick={podcast.active ? podcast.stop : radio.active ? radio.stop : player.pause}>
-            <Pause size={21} />
-          </button>
-          {!podcast.active && <button
-            type="button"
-            aria-label={radio.active ? '切到下一台' : '播放下一首'}
-            onClick={radio.active ? radio.next : player.next}
-          >
-            <SkipForward size={21} />
-          </button>}
-        </aside>
+
+      {full ? (
+        <ImmersivePlayer
+          eq={song?.file ? player.equalizer : undefined}
+          t={t}
+          lyrics={file && file === external?.file ? external.text : art.lyrics || ''}
+          importFile={(f) => setLyrics((old) => new Map(old).set(key, f))}
+          close={expand}
+          queue={queue}
+          radio={radio}
+          pod={podcast}
+          format={song?.type.replace('audio/', '').toUpperCase() || ''}
+        />
+      ) : showDock && (
+        <TransportControls
+          toggleMute={toggleMute}
+          t={t}
+          p={player}
+          pod={podcast}
+          radio={radio}
+          expand={expand}
+          queue={queue}
+          sleep={timer}
+          label={sleep.label}
+        />
       )}
-      {radioTrack && importTarget && (
+      {panel === 'queue' ? queue && (
+        <QueueDrawer player={player} close={() => setPanel('')} />
+      ) : panel === 'appearance' ? (
+        <Appearance glass={glass} changeGlass={setGlass}
+          help={help} close={() => setPanel('')} />
+      ) : (
+        panel && <Settings sleep={sleep} mode={panel} close={() => setPanel('')} live={!!t.station} />
+      )}
+      {message && (
+        <div className="toast" role="status">
+          <span>{message.text}</span>
+          {message.undo && (
+            <button
+              onClick={() => {
+                message.undo?.();
+                setMessage(undefined);
+              }}
+            >
+              撤销
+            </button>
+          )}
+        </div>
+      )}
+      {page === 'radio' && radioTrack && importTarget && (
         <RadioTrack
           entry={radioTrack}
           radio={radio}
@@ -395,6 +613,7 @@ function App() {
         />
       )}
       <SongSearchModal
+        enqueue={player.enqueue}
         isOpen={isSearchOpen}
         playlists={player.playlistGroups}
         activePlaylistId={player.activePlaylistId}

@@ -196,6 +196,22 @@ describe('App', () => {
     expect(within(playlist).queryByText('notes')).not.toBeInTheDocument();
   });
 
+  it('keeps different subfolders and skips repeated imports into the same playlist', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const batch = ['甲', '乙'].map((folder) => {
+      const song = new File(['demo'], 'song.flac', { lastModified: 123 });
+      Object.defineProperty(song, 'webkitRelativePath', { value: folder + '/song.flac' });
+      return song;
+    });
+    const picker = screen.getByLabelText('选择音乐目录');
+    await user.upload(picker, batch);
+    await user.upload(picker, batch);
+    expect(screen.getByLabelText('歌单一：2 首歌')).toBeInTheDocument();
+    expect(screen.getByText('已跳过 2 个重复文件')).toBeInTheDocument();
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+  });
+
   it('uses the Android native multi picker when it is available', async () => {
     const user = userEvent.setup();
     const pickAudioFiles = vi.fn().mockResolvedValue({
@@ -447,7 +463,6 @@ describe('App', () => {
 
   it('renames the active playlist from the playlist switcher', async () => {
     const user = userEvent.setup();
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('古风');
     render(<App />);
 
     await uploadFilesToPlaylist(user, [
@@ -455,7 +470,10 @@ describe('App', () => {
     ]);
     await user.click(screen.getByRole('button', { name: '重命名 歌单一' }));
 
-    expect(prompt).toHaveBeenCalledWith('重命名歌单', '歌单一');
+    const name = screen.getByLabelText('歌单名称');
+    expect(name).toHaveValue('歌单一');
+    await user.clear(name);
+    await user.type(name, '古风{Enter}');
     expect(screen.getByRole('button', { name: '查看 古风' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '古风：1 首歌' })).toBeInTheDocument();
     expect(screen.getByLabelText('给古风添加歌曲')).toBeInTheDocument();
@@ -628,9 +646,8 @@ describe('App', () => {
     expect(container.querySelector('.disc-pause-mark')).not.toBeInTheDocument();
   });
 
-  it('asks for confirmation before removing a track from the playlist', async () => {
+  it('allows undo after removing a track', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<App />);
 
     await uploadFilesToPlaylist(user, [
@@ -639,13 +656,16 @@ describe('App', () => {
     ]);
 
     const playlist = screen.getByRole('list', { name: '播放列表' });
-    await user.click(within(playlist).getByRole('button', { name: '移除 Blue Monday' }));
+    await user.click(within(playlist).getByRole('button', { name: '更多 Blue Monday' }));
+    await user.click(screen.getByRole('button',{name:'移除 Blue Monday'}));
 
-    expect(confirm).toHaveBeenCalledWith('确定要删除「Blue Monday」吗？');
+    expect(within(playlist).queryByText('Blue Monday')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button',{name:'撤销'}));
     expect(within(playlist).getByText('Blue Monday')).toBeInTheDocument();
 
-    confirm.mockReturnValue(true);
-    await user.click(within(playlist).getByRole('button', { name: '移除 Blue Monday' }));
+
+    await user.click(within(playlist).getByRole('button', { name: '更多 Blue Monday' }));
+    await user.click(screen.getByRole('button',{name:'移除 Blue Monday'}));
 
     expect(within(playlist).queryByText('Blue Monday')).not.toBeInTheDocument();
     expect(within(playlist).getByText('Late Night')).toBeInTheDocument();
@@ -653,7 +673,6 @@ describe('App', () => {
 
   it('removes selected tracks after confirmation', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<App />);
 
     await uploadFilesToPlaylist(user, [
@@ -667,7 +686,8 @@ describe('App', () => {
     await user.click(screen.getByRole('checkbox', { name: '选择 Late Night' }));
     await user.click(screen.getByRole('button', { name: '删除所选 2 首' }));
 
-    expect(confirm).toHaveBeenCalledWith('确定要删除选中的 2 首歌吗？');
+    expect(screen.getByText('确定要删除选中的 2 首歌吗？')).toBeInTheDocument();
+    await user.click(screen.getByRole('button',{name:'确认删除'}));
     const playlist = screen.getByRole('list', { name: '播放列表' });
     expect(within(playlist).queryByText('Blue Monday')).not.toBeInTheDocument();
     expect(within(playlist).queryByText('Late Night')).not.toBeInTheDocument();
@@ -676,7 +696,6 @@ describe('App', () => {
 
   it('keeps selected tracks when batch deletion is canceled', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<App />);
 
     await uploadFilesToPlaylist(user, [
@@ -687,6 +706,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: '多选' }));
     await user.click(screen.getByRole('checkbox', { name: '选择 Blue Monday' }));
     await user.click(screen.getByRole('button', { name: '删除所选 1 首' }));
+    await user.click(screen.getByRole('button',{name:'取消操作'}));
 
     const playlist = screen.getByRole('list', { name: '播放列表' });
     expect(within(playlist).getByText('Blue Monday')).toBeInTheDocument();

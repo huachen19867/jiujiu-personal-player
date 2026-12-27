@@ -94,7 +94,7 @@ export function RadioTrack({ entry, radio, playlists, target, add, play, close }
 
   function link(song: Song) {
     radio.linkSong(entry, song.id);
-    setMessage('已关联到「本地音乐」的电台收藏。');
+    setMessage('已将电台收藏与本地歌曲关联。');
   }
 
   function importFile(song: Song) {
