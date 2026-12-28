@@ -1,4 +1,5 @@
-import { SlidersHorizontal, Timer, Play, Repeat, Shuffle, Repeat1, ListRestart } from 'lucide-react';
+import { Timer, Play, Repeat, Shuffle, Repeat1, ListRestart } from 'lucide-react';
+import { Bloom, CoverScene, Jacket, Opening, useDesign } from './components/PlayerDesign';
 import { AmbientBackground, stationImage } from './components/AmbientBackground';
 import { QueueDrawer } from './components/QueueDrawer';
 import { ImmersivePlayer } from './components/ImmersivePlayer';
@@ -25,7 +26,7 @@ import { RadioShelf, RadioTrack } from './components/RadioLibrary';
 import { useRadio } from './radio/useRadio';
 import type { RadioPlayer, RadioEntry } from './radio/types';
 import { NowPlaying } from './components/NowPlaying';
-import { Playlist } from './components/Playlist';
+import { Playlist, Thumb } from './components/Playlist';
 import { PlaylistSwitcher } from './components/PlaylistSwitcher';
 import { ProfilePanel } from './components/ProfilePanel';
 import { SongSearchModal } from './components/SongSearchModal';
@@ -42,12 +43,14 @@ import './day.css';
 import './podcasts/podcasts.css';
 import './glass.css';
 import './player.css';
+import './design.css';
 import { PodcastView } from './podcasts/PodcastView';
 import { usePodcast, type PodcastPlayer } from './podcasts/usePodcast';
 
-function currentPage(): Source {
+function currentPage(first: 'local' | 'radio'): Source {
   if (window.location.hash === '#radio/podcasts') return 'podcasts';
-  return window.location.hash === '#radio' ? 'radio' : 'local';
+  if (window.location.hash === '#local') return 'local';
+  return window.location.hash === '#radio' ? 'radio' : first;
 }
 
 function fileKey(file: File) {
@@ -87,9 +90,12 @@ function App() {
     player.pause();
     radio.stop();
   }, ended);
-  const [page, setPage] = useState(currentPage);
+  const preferences = useDesign();
+  const { design } = preferences;
+  const [page, setPage] = useState(() => currentPage(design.first));
   const isPodcast = page === 'podcasts';
   const isRadio = page !== 'local';
+  const skin = isRadio ? design.radio : design.local;
   const [lastRadioPage, setLastRadioPage] = useState(isPodcast ? '#radio/podcasts' : '#radio');
   const [radioSearch, setRadioSearch] = useState(false);
   const [radioTrack, setRadioTrack] = useState<RadioEntry | null>(null);
@@ -147,6 +153,16 @@ function App() {
   const active = playing ?? dockSource ?? page;
   const t = transport(active, player, radio, podcast, art.url);
   const showDock = active === 'podcasts' ? !!podcast.item : active === 'radio' || !!song || !!player.totalSongCount;
+  const [heroVisible, setHeroVisible] = useState(false);
+  useEffect(() => {
+    if (page!=='radio' || skin!=='cinema' || !hero.current || !window.IntersectionObserver) {
+      setHeroVisible(false);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry])=>setHeroVisible(entry.intersectionRatio>=0.45), {threshold:0.45});
+    observer.observe(hero.current);
+    return ()=>observer.disconnect();
+  }, [page,skin]);
   const queue = !isRadio && active === 'local' && showDock
     ? () => setPanel(panel === 'queue' ? '' : 'queue')
     : undefined;
@@ -193,7 +209,7 @@ function App() {
 
   useEffect(() => {
     const changePage = () => {
-      const next = currentPage();
+      const next = currentPage(design.first);
       setPage(next);
       setDockSource(playing);
       if (next !== 'local') setLastRadioPage(next === 'podcasts' ? '#radio/podcasts' : '#radio');
@@ -208,7 +224,7 @@ function App() {
     };
     window.addEventListener('hashchange', changePage);
     return () => window.removeEventListener('hashchange', changePage);
-  }, [playing]);
+  }, [playing, design.first]);
 
   const nativeMusicPicker = getNativeMusicPicker();
   const nativeAudioImportSupported = Boolean(nativeMusicPicker);
@@ -341,6 +357,9 @@ function App() {
 
   return (
     <main
+      data-skin={skin}
+      data-page={page}
+      data-inline={heroVisible && page==='radio' && active==='radio' && !radioSearch}
       className={showDock ? 'app-shell' : 'app-shell without-dock'}
       onDragOver={(e) => {
         e.preventDefault();
@@ -358,6 +377,7 @@ function App() {
         if (!isRadio && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
       }}
     >
+      <Opening enabled={design.splash}/>
       {dragging && (
         <div className="file-drop" role="status">
           <FileMusic size={36} />
@@ -371,19 +391,24 @@ function App() {
         glass={glass}
       />
       <div className="player-page" inert={full}>
+        {skin==='cinema' && !isPodcast && <CoverScene
+          station={isRadio ? radio.current : undefined} image={isRadio ? undefined : art.url} />}
         <header className="site-header">
           <div className="site-title">
-            <span className="record-logo" aria-hidden="true" />
-            {APP_BRAND.displayName}
+            {skin==='classic' ? <><span className="record-logo" aria-hidden="true"/>{APP_BRAND.displayName}</> :
+              <><Bloom/>花音<small>HANA</small></>}
           </div>
           <div className="nav-stack">
             <nav className="primary-nav" aria-label="主导航">
-              <a href="#local" aria-current={!isRadio ? 'page' : undefined}>
-                本地音乐{player.isPlaying && <AudioLines size={15} />}
-              </a>
-              <a href={lastRadioPage} aria-current={isRadio ? 'page' : undefined}>
-                花音电台{(radio.active || podcast.active) && <AudioLines size={15} />}
-              </a>
+              {(design.first==='radio'?['radio','local']:['local','radio']).map(id=>id==='local'?
+                <a key={id} href="#local" aria-current={!isRadio ? 'page' : undefined}>
+                  本地{player.isPlaying && <AudioLines size={15} />}
+                </a>:
+                <a key={id} href={lastRadioPage} aria-current={isRadio ? 'page' : undefined}>
+                  花音{(radio.active || podcast.active) && <AudioLines size={15} />}
+                </a>)}
+              <button className="design-entry" aria-haspopup="dialog" aria-expanded={panel==='appearance'}
+                onClick={()=>setPanel('appearance')}>设置</button>
             </nav>
             {isRadio && (
               <nav className="radio-kind" aria-label="花音电台内容">
@@ -407,7 +432,7 @@ function App() {
                 onClick={() => (isRadio ? setRadioSearch(!radioSearch) : setIsSearchOpen(true))}
               >
                 <Search aria-hidden="true" size={18} />
-                <span>{isRadio ? '搜索电台、风格' : '搜索歌曲、歌手'}</span>
+                <span>{isRadio ? '搜索本机与网络电台' : '搜索歌曲、歌手'}</span>
                 {!isRadio && <kbd>Ctrl K</kbd>}
               </button>
             )}
@@ -421,19 +446,16 @@ function App() {
               <Timer size={19} />
             </button>
             <ThemeSwitch />
-            <button className="theme-switch" title="外观与快捷键" aria-label="外观与快捷键"
-              onClick={() => setPanel('appearance')}>
-              <SlidersHorizontal size={18} />
-            </button>
             <ProfilePanel />
           </div>
         </header>
 
 
         {isPodcast ? (
-          <PodcastView player={podcast} />
+          <PodcastView player={podcast} skin={skin} />
         ) : isRadio ? (
           <RadioView
+            skin={skin}
             radio={radio}
             expand={active === 'radio' ? expand : undefined}
             heroRef={hero}
@@ -452,6 +474,7 @@ function App() {
         ) : (
           <div className={player.totalSongCount ? 'player-layout' : 'player-layout empty-library'}>
             <div className={player.totalSongCount ? 'hero local-hero' : 'hero local-hero empty-hero'} ref={hero}>
+              {skin==='record' && <Jacket image={art.url===fallback ? undefined : art.url} caption={song?.name || '唱片手帖'} script="My Collection" />}
               <div className="hero-content">
                 <NowPlaying
                   song={player.currentSong}
@@ -504,7 +527,7 @@ function App() {
                   </div>
                 )}
               </div>
-              {song && active === 'local' && art.url !== fallback && (
+              {skin==='classic' && song && active === 'local' && art.url !== fallback && (
                 <button className="floating" onClick={expand} aria-label="展开黑胶歌词页">
                   <span className="art" style={{ backgroundImage: 'url(' + art.url + ')' }} />
                   <small><ArrowUpRight size={14} /> 全屏播放</small>
@@ -512,6 +535,15 @@ function App() {
               )}
             </div>
 
+            {skin==='cinema' && !!player.activePlaylist.songs.length && (
+              <div className="hana-presets" aria-label="快捷选曲">
+                {player.activePlaylist.songs.slice(0,24).map(track=>
+                  <button key={track.id} title={track.name} aria-current={song?.id===track.id?'true':undefined}
+                    aria-label={'切换到 '+track.name} onClick={()=>song?.id===track.id ? player.togglePlay() : player.playSong(track.id)}>
+                    <Thumb song={track} player={player}/><span>{track.name}</span>
+                  </button>)}
+              </div>
+            )}
             <input ref={folderInput} type="file" hidden multiple aria-label="选择音乐目录"
               {...{ webkitdirectory: '' }}
               onChange={(event) => {
@@ -581,7 +613,7 @@ function App() {
       {panel === 'queue' ? queue && (
         <QueueDrawer player={player} close={() => setPanel('')} />
       ) : panel === 'appearance' ? (
-        <Appearance glass={glass} changeGlass={setGlass}
+        <Appearance preferences={preferences} glass={glass} changeGlass={setGlass}
           help={help} close={() => setPanel('')} />
       ) : (
         panel && <Settings sleep={sleep} mode={panel} close={() => setPanel('')} live={!!t.station} />

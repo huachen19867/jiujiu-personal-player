@@ -2,11 +2,10 @@ import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import {
   ArrowUpRight,
   AudioLines,
-  BookOpen,
+  SlidersHorizontal,
   ChevronDown,
   Clock3,
   Expand,
-  Feather,
   FileMusic,
   Flower2,
   Heart,
@@ -24,41 +23,17 @@ import {
   Star,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
-import { asset } from '../lib/publicAsset';
+import { Jacket, coverStyle, type Design } from './PlayerDesign';
 import { formatDuration } from '../lib/format';
 import type { RadioCategory, RadioEntry, RadioPlayer, RadioTab, Station } from '../radio/types';
 import { RotationSettings, modeLabel } from './RotationSettings';
 
-const sections = [
-  ['all', '全部电台', Library],
-  ['study', '自习', BookOpen],
-  ['elegant', '雅', Feather],
-  ['likes', '喜欢', Heart],
-  ['recent', '最近收听', History],
-] as const;
+import { GroupEditor, GroupIcon, StationSearch } from './RadioDiscovery';
 const searchUrl = (title: string) => 'https://www.bing.com/search?q=' + encodeURIComponent(title + ' 音乐');
 
 export function Cover({ station }: { station: Station }) {
-  const tile = station.tile;
-  const artwork =
-    tile < 16
-      ? {
-          backgroundImage: 'url(' + asset('/radio/stations.webp') + ')',
-          backgroundSize: '400% 400%',
-          backgroundPosition: ((tile % 4) * 100) / 3 + '% ' + (Math.floor(tile / 4) * 100) / 3 + '%',
-        }
-      : tile < 20 || tile >= 24
-        ? {
-            backgroundImage: 'url(' + asset('/radio/' + station.id + '.svg') + ')',
-          }
-        : {
-            backgroundImage: 'url(' + asset('/radio/study.webp') + ')',
-            backgroundSize: '200% 200%',
-            backgroundPosition: (tile % 2) * 100 + '% ' + (tile > 21 ? 100 : 0) + '%',
-          };
-  return <span aria-hidden="true" className="station-cover" style={artwork} />;
+  return <span aria-hidden="true" className="station-cover" style={coverStyle(station)} />;
 }
 
 interface GridProps {
@@ -210,6 +185,7 @@ function HistoryRows({
 }
 
 interface RadioViewProps {
+  skin: Design['radio'];
   shelf: ReactNode;
   radio: RadioPlayer;
   expand?: () => void;
@@ -219,7 +195,13 @@ interface RadioViewProps {
   openTrack: (entry: RadioEntry) => void;
 }
 
-export function RadioView({ expand, radio, heroRef, searching, closeSearch, openTrack, shelf }: RadioViewProps) {
+const titles = [
+  ['雪落时分','Winter Serenade'],['云端梦境','Cloud Atlas'],['灯火夜航','After Dark'],
+  ['月光来信','Moonlight'],['午后咖啡','Coffee Break'],['晨光书房','Morning Light'],
+  ['城市夜航','City Lights'],['夏日晚风','Summer Breeze'],['晚风来信','Letters at Dusk'],
+  ['星河漫游','Starry Night'],
+];
+export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch, openTrack, shelf }: RadioViewProps) {
   const { current, active, title, likes, tab, mode, timerMinutes } = radio;
   const [query, setQuery] = useState('');
   const [petals, setPetals] = useState(() => {
@@ -229,7 +211,9 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
       return false;
     }
   });
+  const [managing, setManaging] = useState(false);
   const [editing, setEditing] = useState(false);
+  useEffect(()=>{ if(!searching)setQuery(''); },[searching]);
   const keyword = searching ? query.trim().toLowerCase() : '';
   const matches = keyword
     ? radio.stations.filter((s) =>
@@ -244,10 +228,25 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
   };
   const silent = radio.muted || !radio.volume;
   const TimerIcon = mode === 'day' ? Clock3 : mode === 'shuffle' ? Shuffle : Repeat;
+  const [headline, signature] = /^(rb-|awb_)/.test(current.id) ? ['花音电台','Hana Radio'] :
+    titles[current.tile] ?? [current.genre, 'Hana Radio'];
+  const cinema=skin==='cinema';
+  const rail=radio.visibleStations.length ? radio.visibleStations : radio.stations;
+  useEffect(()=>{
+    if(!cinema)return;
+    const selected=document.querySelector<HTMLElement>('.hana-presets [aria-current]');
+    const list=selected?.parentElement;
+    if(list && selected){
+      const dx=selected.getBoundingClientRect().left-list.getBoundingClientRect().left;
+      if(dx<0||dx+selected.offsetWidth>list.clientWidth)
+        list.scrollLeft+=dx-(list.clientWidth-selected.offsetWidth)/2;
+    }
+  },[current,cinema,tab,radio.category]);
 
   return (
     <div className="radio-page">
       <div className="hero radio-hero" ref={heroRef}>
+        {skin==='record' && <Jacket station={current} script={signature} caption={headline}/>}
         <div className="scene-tools">
           {expand && (
             <button aria-label="展开电台播放页" title="沉浸播放页 (L)" onClick={expand}>
@@ -299,6 +298,7 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
               </button>
             )}
           </div>
+          {cinema && <div className="cinema-heading">{headline}<em>{signature}</em></div>}
           <h1 className={current.name.length > 16 ? 'long-title' : undefined}>{current.name}</h1>
           <div className="hero-detail">
             <a href={title ? searchUrl(title) : current.site} target="_blank" rel="noreferrer">
@@ -359,6 +359,15 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
           </div>
         </div>
       </div>
+      {cinema && !searching && (
+        <div className="hana-presets" aria-label="快捷选台">
+          {rail.map(s=><button key={s.id} aria-label={'切换到 '+s.name} title={s.name}
+            aria-current={s.id===current.id?'true':undefined}
+            onClick={()=>s.id===current.id ? radio.togglePlay() : radio.play(s)}>
+            <Cover station={s}/><span>{s.name}</span>
+          </button>)}
+        </div>
+      )}
       {radio.notice && (
         <p className="radio-notice" role="status">
           {radio.notice}
@@ -368,18 +377,14 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
       <section className="radio-library" aria-label="电台列表">
         <div className="radio-toolbar">
           <nav className="radio-tabs" aria-label="电台分区">
-            {sections.map(([id, name, Icon]) => (
-              <button
-                aria-current={!keyword && tab === id ? 'page' : undefined}
-                key={id}
-                onClick={() => chooseTab(id)}
-              >
-                <Icon size={17} />
-                {name}
-              </button>
-            ))}
+            <button aria-current={!keyword && tab==='all'?'page':undefined} onClick={()=>chooseTab('all')}><Library size={17}/>全部电台</button>
+            {radio.groups.map(g=><button key={g.id} aria-current={!keyword && tab===g.id?'page':undefined}
+              onClick={()=>chooseTab(g.id)}><GroupIcon name={g.icon}/>{g.name}</button>)}
+            <button aria-current={!keyword && tab==='likes'?'page':undefined} onClick={()=>chooseTab('likes')}><Heart size={17}/>喜欢</button>
+            <button aria-current={!keyword && tab==='recent'?'page':undefined} onClick={()=>chooseTab('recent')}><History size={17}/>最近收听</button>
           </nav>
           <div className="radio-tools">
+            <button className="edit-groups" aria-label="管理分组" title="管理分组" onClick={()=>setManaging(true)}><SlidersHorizontal size={16}/>分组</button>
             {tab === 'all' && !keyword && (
               <label>
                 {radio.category || '中 / 外'}
@@ -424,25 +429,8 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
           </div>
         </div>
         {editing && <RotationSettings radio={radio} close={() => setEditing(false)} />}
-        {searching && (
-          <div className="station-filter">
-            <Search size={18} />
-            <input
-              autoFocus
-              type="search"
-              placeholder="搜索全部电台或风格"
-              aria-label="搜索全部电台或风格"
-              value={query}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') closeSearch();
-              }}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button aria-label="关闭电台搜索" onClick={closeSearch}>
-              <X size={18} />
-            </button>
-          </div>
-        )}
+        {managing && <GroupEditor radio={radio} close={()=>setManaging(false)} />}
+        {searching && <StationSearch query={query} change={setQuery} close={closeSearch} radio={radio}/>}
         {matches.length > 0 && <StationGrid stations={matches} radio={radio} />}
         {entries.length > 0 && (
           <>
@@ -453,7 +441,7 @@ export function RadioView({ expand, radio, heroRef, searching, closeSearch, open
         {!matches.length && !entries.length && (
           <p className="radio-empty">
             {keyword
-              ? '没有找到匹配的电台。'
+              ? '本机没有匹配的电台。'
               : tab === 'likes'
                 ? '点爱心收藏电台，点星标把曲目存到「电台收藏」。'
                 : '开始收听后，这里会记录电台、时间和曲目。'}

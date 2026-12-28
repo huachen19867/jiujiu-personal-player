@@ -4,6 +4,8 @@ import { formatDuration } from '../lib/format';
 import { episodes, findShows, latestEpisodes, read, save, showUrl, type Episode, type Show } from './catalog';
 import { position, type PodcastPlayer } from './usePodcast';
 import featured from './featured.json';
+import { CoverScene, Jacket, type Design } from '../components/PlayerDesign';
+import { fallback } from '../hooks/useArtwork';
 
 const byId = new Map(featured.map((s) => [s.id, s]));
 const topics = ['全部', '科技', '商业', '科学', '人文', '成长'];
@@ -21,7 +23,7 @@ function Cover({ show }: { show: Show }) {
     </span>}</span>;
 }
 
-export function PodcastView({ player }: { player: PodcastPlayer }) {
+export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Design['radio'] }) {
   const [following, setFollowing] = useState(() => read<Show[]>('following', []));
   const [show, setShow] = useState<Show>(() => read('selected', following[0] ?? featured[0]));
   const [shelf, setShelf] = useState<'discover' | 'subscriptions'>('discover');
@@ -120,6 +122,7 @@ export function PodcastView({ player }: { player: PodcastPlayer }) {
 
   return (
     <section className="podcasts" aria-label="播客">
+      {skin==='cinema' && <CoverScene image={show.image?.replace('/100x100bb.', '/600x600bb.') || fallback} />}
       <div className="pod-tools">
         <div>
           <button aria-pressed={!term && shelf === 'discover'} onClick={() => {
@@ -155,7 +158,8 @@ export function PodcastView({ player }: { player: PodcastPlayer }) {
           {hasUpdate(s) ? <span className="pod-dot" aria-label="有更新" /> : null}
         </button>)}
       </div> : <p className="pod-note" role="status">{term ? searchStatus : '还没有订阅。去「发现节目」选一档喜欢的播客吧。'}</p>}
-      <div className="pod-feature"><Cover key={show.id} show={show}/>
+      <div className="pod-feature">
+        {skin==='record' ? <Jacket image={show.image} caption={displayName(show)} script="On Air"/> : <Cover key={show.id} show={show}/>}
         <div>
           <small><Mic2 size={16} />{show.author}</small>
           <h1>{displayName(show)}</h1>

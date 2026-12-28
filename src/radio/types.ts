@@ -1,5 +1,12 @@
 export type RadioCategory = '' | '中' | '外';
-export type RadioQueue = 'all' | 'study' | 'elegant';
+export type GroupId = 'study' | 'elegant' | `group-${string}`;
+export type RadioQueue = 'all' | GroupId;
+export interface RadioGroup {
+  id: GroupId;
+  name: string;
+  icon: string;
+  ids: string[];
+}
 export type RadioTab = RadioQueue | 'likes' | 'recent';
 export type RadioMode = 'manual' | 'shuffle' | 'rotate' | 'day';
 
@@ -30,6 +37,9 @@ export interface RadioEntry {
 }
 
 export interface RadioPlayer {
+  groups: RadioGroup[];
+  editGroups: (groups: RadioGroup[]) => void;
+  addStation: (station: Station) => Station;
   stations: Station[]; // Full catalogue
   visibleStations: Station[]; // Filtered for current tab. [] on recent.
   current: Station;

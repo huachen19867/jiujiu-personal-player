@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Check, ChevronRight, Keyboard, Layers } from 'lucide-react';
 import { Overlay } from './Overlay';
+import { DesignOptions, type useDesign } from './PlayerDesign';
 import type { useSleepTimer } from '../hooks/useSleepTimer';
 
-export function Appearance({ glass, changeGlass, help, close }: {
+export function Appearance({ glass, changeGlass, help, close, preferences }: {
+  preferences: ReturnType<typeof useDesign>;
   glass: boolean;
   changeGlass: (value: boolean) => void;
   help: () => void;
   close: () => void;
 }) {
   return (
-    <Overlay title="外观与快捷键" close={close} kind="preferences">
+    <Overlay title="设置" close={close} kind="preferences">
+      <DesignOptions {...preferences} />
       <button className="preference" aria-pressed={glass} aria-label="毛玻璃质感" onClick={() => changeGlass(!glass)}>
         <Layers size={19} />
         <span>毛玻璃质感<small>{glass ? '关闭后使用省电模式' : '省电模式已开启'}</small></span>

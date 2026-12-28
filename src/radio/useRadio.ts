@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import catalogue from './stations.json';
 import { openStream, type LiveStream } from './stream';
-import type { RadioCategory, RadioEntry, RadioMode, RadioPlayer, RadioQueue, RadioTab, Station } from './types';
+import type { RadioCategory, RadioEntry, RadioGroup, RadioMode, RadioPlayer, RadioQueue, RadioTab, Station } from './types';
+import { validStation } from './directory';
 
-const stations = (catalogue as Station[]).slice().sort((a, b) => a.tile - b.tile);
-const byId = (id: string) => stations.find((s) => s.id === id);
+const defaults = (catalogue as Station[]).slice().sort((a, b) => a.tile - b.tile);
 const study = [
   'peacefulpiano',
   'groovesalad',
@@ -15,14 +15,18 @@ const study = [
   'chillsynth',
   'ambient',
   'slow-focus',
-].map((id) => byId(id)!);
+];
 const elegant = [
   'bossa', 'jazz', 'fipjazz', 'illstreet',
   'chambermusic', 'pianozen', 'baroque', 'guitar',
   'classical', 'peacefulpiano', 'choral', 'cinema',
   'tianlai', 'guofeng', 'ocora', 'monde',
   'suburbsofgoa', 'sonicuniverse', '7soul', 'groove',
-].map((id) => byId(id)!);
+];
+const presets: RadioGroup[] = [
+  { id: 'study', name: '自习', icon: 'book', ids: study },
+  { id: 'elegant', name: '雅', icon: 'feather', ids: elegant },
+];
 export const defaultRotationSeconds = 18 * 60;
 export const timed = (mode: RadioMode) => mode === 'shuffle' || mode === 'rotate';
 export const validInterval = (seconds: number) =>
@@ -54,7 +58,7 @@ function save(key: string, value: unknown) {
   }
 }
 
-function entries(key: string) {
+function entries(key: string, byId: (id:string)=>Station | undefined) {
   const data = read<RadioEntry[]>(key, []);
   return Array.isArray(data)
     ? data.filter((item) => item && byId(item.id) && typeof item.title === 'string' && Number.isFinite(item.at))
@@ -71,13 +75,21 @@ function shuffled(items: Station[]) {
 }
 
 function createRadio(beforePlay: () => void) {
+  const web = read<Station[]>('webStations', []);
+  let stations = defaults.concat(Array.isArray(web) ? web.filter(validStation) : []);
+  const byId = (id:string) => stations.find(s=>s.id===id);
+  const savedGroups = read<RadioGroup[]>('groups', presets);
+  let groups = Array.isArray(savedGroups) ? savedGroups.filter(g=>g && typeof g.id==='string' &&
+    (g.id==='study'||g.id==='elegant'||g.id.startsWith('group-')) && typeof g.name==='string' &&
+    typeof g.icon==='string' && Array.isArray(g.ids) && g.ids.some(id=>byId(id))) : presets;
   let stream: LiveStream | undefined;
   let started: number | undefined;
   let stopAt = 0;
   let round: Station[] = [];
   let position = -1;
   const savedQueue = read<RadioQueue>('queue', read<boolean>('studyMode', false) === true ? 'study' : 'all');
-  const initialQueue = savedQueue === 'study' || savedQueue === 'elegant' ? savedQueue : 'all';
+  const initialQueue = groups.some(g=>g.id===savedQueue) ? savedQueue : 'all';
+  let activeQueue: RadioQueue = initialQueue;
   const savedCategory = read<RadioCategory>('category', '');
   const category = stations.some((s) => s.category === savedCategory) ? savedCategory : '';
   const savedMode = read<RadioMode>('mode', 'manual');
@@ -92,6 +104,27 @@ function createRadio(beforePlay: () => void) {
 
   let state: RadioPlayer = {
     stations,
+    groups,
+    editGroups(next) {
+      groups=next;
+      save('groups', next);
+      if (!next.some(g=>g.id===activeQueue)) activeQueue='all';
+      const previous = state.tab;
+      state = {...state, groups};
+      selectQueue(activeQueue,state.category);
+      if(previous==='likes'||previous==='recent')update({tab:previous});
+    },
+    addStation(station) {
+      const existing=byId(station.id) || stations.find(s=>s.url===station.url);
+      if(existing)return existing;
+      if(!validStation(station))throw Error('无效的网络电台');
+      stations=[...stations,station];
+      save('webStations',stations.slice(defaults.length));
+      queue=queueFor(activeQueue,state.category);
+      round=[];
+      update({stations,tab:state.tab});
+      return station;
+    },
     visibleStations: queue,
     current: mode === 'day' ? slot : selected && queue.includes(selected) ? selected : queue[0],
     status: '待播放',
@@ -107,8 +140,8 @@ function createRadio(beforePlay: () => void) {
     timerMinutes: 0,
     rotationSeconds: validInterval(savedInterval) ? savedInterval : defaultRotationSeconds,
     likes: Array.isArray(likes) ? likes.filter((id) => byId(id)) : [],
-    songs: entries('songs'),
-    recent: entries('recent'),
+    songs: entries('songs',byId),
+    recent: entries('recent',byId),
     setTab,
     setCategory,
     setMode,
@@ -148,8 +181,11 @@ function createRadio(beforePlay: () => void) {
   }
 
   function queueFor(tab: RadioQueue, filter: RadioCategory) {
-    if (tab === 'study') return study;
-    if (tab === 'elegant') return elegant;
+    const group=groups.find(g=>g.id===tab);
+    if(group){
+      const members=group.ids.map(byId).filter((s):s is Station=>!!s);
+      if(members.length)return members;
+    }
     return filter ? stations.filter((s) => s.category === filter) : stations;
   }
 
@@ -190,6 +226,7 @@ function createRadio(beforePlay: () => void) {
   }
 
   function selectQueue(tab: RadioQueue, filter: RadioCategory) {
+    activeQueue=tab;
     save('queue', tab);
     save('category', filter);
     queue = queueFor(tab, filter);

@@ -12,7 +12,7 @@ import { AUTO_LOCAL_PLAYLIST_ID } from '../lib/storage';
 const VIRTUALIZE_THRESHOLD = 48,
   ROW_HEIGHT = 72,
   OVERSCAN_ROWS = 5;
-function Thumb({ song, player }: { song: Song; player: Local }) {
+export function Thumb({ song, player }: { song: Song; player: Local }) {
   const [visible, setVisible] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {

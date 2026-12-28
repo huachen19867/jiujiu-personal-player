@@ -18,6 +18,7 @@ FILES = {"index.html", "portable/player.js", "portable/player.css",
          "public/favicon.png", "public/feedback-qr.jpg"}
 FILES.update(f.relative_to(ROOT).as_posix() for f in (ROOT / 'public/radio').iterdir()
              if f.is_file() and f.suffix in ('.svg', '.webp', '.js'))
+FILES.update(f.relative_to(ROOT).as_posix() for f in (ROOT / 'public/fonts').glob('*.ttf') if f.is_file())
 stations = json.loads((ROOT / "src/radio/stations.json").read_text("utf-8"))
 STREAMS = {s["id"]: s for s in stations if s.get("interval")}
 for station in stations:

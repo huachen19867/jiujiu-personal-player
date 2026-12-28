@@ -52,13 +52,13 @@ it('isolates local tools and groups music and podcasts under the radio navigatio
   const user = userEvent.setup();
   render(<App />);
   const main = within(screen.getByRole('navigation', { name: '主导航' }));
-  expect(main.getAllByRole('link').map((a) => a.textContent)).toEqual(['本地音乐', '花音电台']);
+  expect(main.getAllByRole('link').map((a) => a.textContent)).toEqual(['本地', '花音']);
   expect(screen.queryByLabelText('花音电台内容')).not.toBeInTheDocument();
   expect(screen.queryByText('电台精选')).not.toBeInTheDocument();
   expect(screen.queryByText('听听电台')).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
   await user.upload(screen.getByLabelText('导入本地文件'), new File(['test'], '春.mp3', { type: 'audio/mpeg' }));
-  await user.click(main.getByRole('link', { name: '花音电台' }));
+  await user.click(main.getByRole('link', { name: '花音' }));
   const sub = within(await screen.findByRole('navigation', { name: '花音电台内容' }));
   expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['音乐', '播客']);
   expect(sub.getByText('音乐')).toHaveAttribute('aria-current', 'page');
@@ -70,20 +70,45 @@ it('isolates local tools and groups music and podcasts under the radio navigatio
   expect(fetch).not.toHaveBeenCalled();
   await user.click(sub.getByText('播客'));
   await screen.findByLabelText('搜索节目或主播');
-  expect(main.getByText('花音电台')).toHaveAttribute('aria-current', 'page');
+  expect(main.getByText('花音')).toHaveAttribute('aria-current', 'page');
   expect(sub.getByText('播客')).toHaveAttribute('aria-current', 'page');
   expect(screen.queryByLabelText('电台列表')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('播放舱')).not.toBeInTheDocument();
   await user.keyboard('q');
   expect(screen.queryByText('接下来播放')).not.toBeInTheDocument();
-  await user.click(main.getByText('本地音乐'));
+  await user.click(main.getByText('本地'));
   await screen.findByLabelText('导入本地文件');
   expect(screen.getByLabelText('歌单一：1 首歌')).toBeInTheDocument();
   expect(screen.queryByText('不应加入歌单')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('花音电台内容')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('搜索节目或主播')).not.toBeInTheDocument();
-  await user.click(main.getByText('花音电台'));
+  await user.click(main.getByText('花音'));
   expect(await screen.findByLabelText('搜索节目或主播')).toBeInTheDocument();
+});
+
+it('persists independent skins and startup order without overriding explicit links or starting audio', async () => {
+  const user = userEvent.setup();
+  const first = render(<App />);
+  expect(screen.getByRole('main')).toHaveAttribute('data-skin', 'classic');
+  await user.click(screen.getByText('设置'));
+  await user.click(screen.getByText('花音优先'));
+  await user.click(within(screen.getByRole('group', { name: '本地皮肤' })).getByText('A 放映室'));
+  await user.click(within(screen.getByRole('group', { name: '花音皮肤' })).getByText('B 唱片'));
+  await user.click(screen.getByText('雪夜开屏'));
+  await user.click(screen.getByLabelText('关闭面板'));
+  expect(screen.getByRole('main')).toHaveAttribute('data-page', 'local');
+  first.unmount();
+  const second = render(<App />);
+  expect(screen.getByRole('main')).toHaveAttribute('data-page', 'radio');
+  expect(screen.getByRole('main')).toHaveAttribute('data-skin', 'record');
+  expect(screen.queryByLabelText('跳过开屏')).not.toBeInTheDocument();
+  expect(within(screen.getByLabelText('主导航')).getAllByRole('link').map(a=>a.textContent)).toEqual(['花音','本地']);
+  expect(fetch).not.toHaveBeenCalled();
+  second.unmount();
+  history.replaceState(null, '', '/#local');
+  render(<App />);
+  expect(screen.getByRole('main')).toHaveAttribute('data-page', 'local');
+  expect(screen.getByRole('main')).toHaveAttribute('data-skin', 'cinema');
 });
 
 it('keeps local music playing across navigation and cancels a connecting station when the song resumes', async () => {
@@ -94,7 +119,7 @@ it('keeps local music playing across navigation and cancels a connecting station
   await user.click(screen.getByRole('button', { name: '播放' }));
   local.pause.mockClear();
   const nav = within(screen.getByRole('navigation', { name: '主导航' }));
-  await user.click(nav.getByRole('link', { name: '花音电台' }));
+  await user.click(nav.getByRole('link', { name: '花音' }));
   const tune = await screen.findByRole('button', { name: '播放电台' });
   expect(players).toHaveLength(1);
   expect(local.pause).not.toHaveBeenCalled();
@@ -104,7 +129,7 @@ it('keeps local music playing across navigation and cancels a connecting station
   const radio = players[1];
   const lateStart = radio.onplaying;
   expect(local.pause).toHaveBeenCalledBefore(radio.play);
-  await user.click(nav.getByRole('link', { name: '本地音乐' }));
+  await user.click(nav.getByRole('link', { name: '本地' }));
   const resume = await screen.findByRole('button', { name: '播放' });
   expect(radio.pause).not.toHaveBeenCalled();
   expect(screen.getByLabelText('正在收听')).toHaveTextContent('连接中');
@@ -120,7 +145,7 @@ it('opens the radio deep link silently and keeps a favorite after reopening the 
   const user = userEvent.setup();
   history.replaceState(null, '', '/#radio');
   const { unmount } = render(<App />);
-  expect(screen.getByRole('link', { name: '花音电台' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: '花音' })).toHaveAttribute('aria-current', 'page');
   const tabs = () => within(screen.getByRole('navigation', { name: '电台分区' }));
   await user.click(tabs().getByRole('button', { name: '雅' }));
   const elegant = within(screen.getByLabelText('电台列表')).getAllByRole('button', { name: /^收听 / });
@@ -138,14 +163,14 @@ it('opens the radio deep link silently and keeps a favorite after reopening the 
 it('keeps a live station in the dock on the local page and closes it when leaving the app', async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.click(screen.getByRole('link', { name: '花音电台' }));
+  await user.click(screen.getByRole('link', { name: '花音' }));
   await user.click(await screen.findByRole('button', { name: /^收听 Fluid / }));
   await screen.findByRole('heading', { name: 'Fluid' });
   const radio = players[1];
   act(() => radio.onplaying?.());
   await user.click(screen.getByRole('button', { name: '记下此刻' }));
   expect(JSON.parse(localStorage.getItem('hanane.songs')!)[0]).toMatchObject({ id: 'lofi', timeOnly: true });
-  await user.click(screen.getByRole('link', { name: '本地音乐' }));
+  await user.click(screen.getByRole('link', { name: '本地' }));
   expect(await screen.findByLabelText('正在收听')).toHaveTextContent('Fluid');
   expect(radio.pause).not.toHaveBeenCalled();
   expect(screen.queryByText('电台收藏')).not.toBeInTheDocument();
@@ -200,7 +225,7 @@ it('persists day mode and keeps starred radio titles on the radio music page onl
   render(<App />);
   expect(screen.getByRole('button', { name: '切换到夜间模式' })).toBeInTheDocument();
   expect(screen.queryByText('电台收藏')).not.toBeInTheDocument();
-  await user.click(screen.getByRole('link', { name: '花音电台' }));
+  await user.click(screen.getByRole('link', { name: '花音' }));
   await user.click(await screen.findByText('电台收藏'));
   expect(screen.getByText('冬日来信 · 测试音频')).toBeInTheDocument();
   expect(screen.getByText('找本地')).toBeInTheDocument();
@@ -309,4 +334,44 @@ it('filters and reverses the current show without starting audio or fetching aga
   expect(screen.getByText('新访谈')).toBeInTheDocument();
   expect(lookup).toHaveBeenCalledTimes(calls);
   expect(players).toHaveLength(1);
+});
+
+it('adds directory stations on demand and edits the built-in groups without losing likes', async () => {
+  const user=userEvent.setup();
+  const directory=vi.fn(async()=>({ok:true,json:async()=>[
+    {stationuuid:'524158a4-6c23-4518-b6ad-0d566eb4daf7',name:'Test Jazz',url:'https://example.org/jazz',countrycode:'UK',codec:'AAC'},
+    {stationuuid:'92148482-1436-4099-ba09-d115b872e398',name:'Invalid',url:'javascript:test()'},
+  ]}));
+  vi.stubGlobal('fetch',directory);
+  history.replaceState(null,'','/#radio');
+  const first=render(<App/>);
+  await user.click(screen.getByLabelText('搜索电台'));
+  await user.type(screen.getByLabelText('搜索全部电台或风格'),'jazz');
+  expect(directory).not.toHaveBeenCalled();
+  await user.click(screen.getByText('搜网络'));
+  await user.click(await screen.findByLabelText('添加 Test Jazz'));
+  expect(screen.queryByText('Invalid')).not.toBeInTheDocument();
+  await user.click(screen.getByLabelText('关闭电台搜索'));
+  await user.click(screen.getByLabelText('喜欢 Test Jazz'));
+  await user.click(screen.getByLabelText('管理分组'));
+  await user.click(screen.getByLabelText('编辑 自习'));
+  const name=screen.getByLabelText('分组名称');
+  await user.clear(name);
+  await user.type(name,'书房');
+  await user.click(screen.getByLabelText('咖啡'));
+  await user.click(within(screen.getByRole('dialog')).getByText('Test Jazz'));
+  await user.click(screen.getByText('保存'));
+  first.unmount();
+  render(<App/>);
+  await user.click(screen.getByText('书房'));
+  expect(screen.getByLabelText('取消喜欢 Test Jazz')).toBeInTheDocument();
+  expect(screen.getByText('书房').querySelector('svg')).toHaveClass('lucide-coffee');
+  await user.click(screen.getByLabelText('管理分组'));
+  await user.click(screen.getByLabelText('编辑 书房'));
+  await user.click(screen.getByLabelText('删除分组'));
+  await user.click(screen.getByText('确认删除'));
+  await user.click(screen.getByLabelText('关闭面板'));
+  expect(screen.queryByText('书房')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('取消喜欢 Test Jazz')).toBeInTheDocument();
+  expect(players).toHaveLength(2);
 });

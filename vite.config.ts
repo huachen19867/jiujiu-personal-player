@@ -21,7 +21,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.png', 'icons/app-icon-192.png', 'icons/app-icon-512.png', 'radio/*.{webp,svg}'],
+      workbox: { globIgnores: ['radio/directory.js', '**/node_modules/**/*', 'sw.js', 'workbox-*.js'] },
+      includeAssets: ['favicon.png', 'icons/app-icon-192.png', 'icons/app-icon-512.png', 'radio/*.{webp,svg}', 'fonts/*.ttf'],
       manifest: {
         name: APP_BRAND.displayName,
         short_name: APP_BRAND.shortName,

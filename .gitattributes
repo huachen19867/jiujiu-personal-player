@@ -2,3 +2,4 @@
 
 *.cmd text eol=crlf
 portable/* linguist-generated=true
+public/radio/directory.js linguist-generated=true
