@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Pause,
+  Square,
   Play,
   SkipBack,
   SkipForward,
@@ -71,12 +72,12 @@ export function Buttons({ t }: { t: Transport }) {
         {pod ? <RotateCcw /> : <SkipBack />}
       </button>
       <button
-        aria-label={t.playing ? '暂停当前播放' : '开始收听'}
+        aria-label={t.pending ? '取消当前连接' : t.failed ? '重新收听' : t.playing ? '暂停当前播放' : '开始收听'}
         className="round"
         disabled={t.disabled}
         onClick={t.toggle}
       >
-        {t.playing ? <Pause /> : <Play />}
+        {t.pending ? <Square /> : t.failed ? <RotateCw /> : t.playing ? <Pause /> : <Play />}
       </button>
       <button
         aria-label={pod ? '前进15秒' : t.station ? '切到下一台' : '下一首'}
@@ -121,7 +122,7 @@ export function TransportControls({
   toggleMute: () => void;
 }) {
   return (
-    <aside className="dock" aria-label={t.playing ? '正在收听' : '播放舱'}>
+    <aside className="dock" aria-label={t.pending ? '正在连接电台' : t.playing ? '正在收听' : '播放舱'}>
       <Seek t={t} />
       <div className="dock-start">
         <button className="track" onClick={expand} aria-label="展开沉浸播放页">

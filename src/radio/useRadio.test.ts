@@ -11,6 +11,7 @@ class FakeStream {
   canPlayType = vi.fn(() => 'probably');
   onplaying: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  onwaiting: (() => void) | null = null;
   play = vi.fn(async () => {});
   pause = vi.fn();
   load = vi.fn();
@@ -103,6 +104,51 @@ describe('花音电台', () => {
     expect(latest().canPlayType).toHaveBeenCalledWith('application/vnd.apple.mpegurl');
     expect(latest().src).toBe(added[1].backup);
     expect(latest().src).toMatch(/hls[.]m3u8$/);
+  });
+
+  it('bounds a stalled Radio Meuh connection even if waiting fires repeatedly', () => {
+    const { result } = renderHook(() => useRadio(vi.fn()));
+    const station = result.current.stations.find(s => s.id === 'meuh')!;
+    act(() => result.current.play(station));
+    const first = latest();
+    expect(first.src).toBe(station.url);
+    act(() => {
+      vi.advanceTimersByTime(7000);
+      first.onwaiting!();
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.status).toBe('切换线路');
+    act(() => vi.advanceTimersByTime(350));
+    expect(latest().src).toBe('https://radiomeuh.ice.infomaniak.ch/radiomeuh-128.mp3');
+    act(() => {
+      vi.advanceTimersByTime(7000);
+      latest().onwaiting!();
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.status).toBe('连接失败');
+    expect(result.current.active).toBe(false);
+    expect(result.current.notice).toContain('超时');
+    expect(result.current.recent).toEqual([]);
+    act(() => vi.advanceTimersByTime(60000));
+    expect(FakeStream.created).toHaveLength(2);
+    act(() => result.current.togglePlay());
+    expect(latest().src).toBe(station.url);
+    act(() => latest().onplaying!());
+    expect(result.current.status).toBe('直播中');
+  });
+
+  it('cancels an initial connection without recording a play or starting the backup', () => {
+    const { result } = renderHook(() => useRadio(vi.fn()));
+    act(() => result.current.play());
+    const stale = latest().onplaying;
+    act(() => {
+      result.current.togglePlay();
+      stale?.();
+      vi.advanceTimersByTime(20000);
+    });
+    expect(result.current.status).toBe('已取消');
+    expect(result.current.recent).toEqual([]);
+    expect(FakeStream.created).toHaveLength(1);
   });
 
   it('takes playback ownership synchronously and cancels retries when local music takes over', () => {

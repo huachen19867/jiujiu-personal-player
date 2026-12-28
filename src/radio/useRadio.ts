@@ -160,9 +160,9 @@ function createRadio(beforePlay: () => void) {
     toggleMute: () => setLevel(state.volume || 0.45, state.volume ? !state.muted : false),
     play: (station) => play(station ?? selectedStation()),
     stop: () => {
-      if (state.active) stop('已暂停');
+      if (state.active) stop(started === undefined ? '已取消' : '已暂停');
     },
-    togglePlay: () => (state.active ? stop('已暂停') : play(selectedStation())),
+    togglePlay: () => (state.active ? state.stop() : play(selectedStation())),
     next: () => play(adjacent(1)),
     previous: () => play(adjacent(-1)),
   };

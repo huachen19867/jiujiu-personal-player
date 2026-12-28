@@ -13,6 +13,7 @@ import {
   Library,
   Moon,
   Pause,
+  Square,
   Play,
   Radio,
   Repeat,
@@ -49,12 +50,13 @@ export function StationGrid({ stations, radio, preview, onChoose }: GridProps) {
       {stations.map((station) => {
         const current = radio.current === station;
         const playing = current && radio.active;
+        const pending = playing && radio.status !== '直播中';
         const liked = radio.likes.includes(station.id);
         return (
           <div className={'station' + (current && (!preview || playing) ? ' selected' : '')} key={station.id}>
             <button
               className="station-tune"
-              aria-label={(playing ? '暂停 ' : '收听 ') + station.name + ' ' + station.genre}
+              aria-label={(pending ? '取消连接 ' : playing ? '暂停 ' : '收听 ') + station.name + ' ' + station.genre}
               onClick={() => {
                 if (playing) radio.stop();
                 else {
@@ -67,11 +69,11 @@ export function StationGrid({ stations, radio, preview, onChoose }: GridProps) {
               <span className="station-text">
                 <strong>{station.name}</strong>
                 <small>
-                  {playing && <AudioLines size={14} />}
-                  {station.genre}
+                  {playing && !pending && <AudioLines size={14} />}
+                  {pending ? radio.status : station.genre}
                 </small>
               </span>
-              {(preview || playing) && <span className="tune-symbol">{playing ? <Pause /> : <Play />}</span>}
+              {(preview || playing) && <span className="tune-symbol">{pending ? <Square /> : playing ? <Pause /> : <Play />}</span>}
             </button>
             {!preview && (
               <button
@@ -226,6 +228,8 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
     closeSearch();
     radio.setTab(next);
   };
+  const pending = active && radio.status !== '直播中';
+  const failed = radio.status === '连接失败';
   const silent = radio.muted || !radio.volume;
   const TimerIcon = mode === 'day' ? Clock3 : mode === 'shuffle' ? Shuffle : Repeat;
   const [headline, signature] = /^(rb-|awb_)/.test(current.id) ? ['花音电台','Hana Radio'] :
@@ -305,6 +309,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
               <span>{title || '电台官网'}</span>
               <ArrowUpRight size={15} />
             </a>
+            {failed && <button onClick={()=>radio.play(current)}>重试</button>}
             {!title && radio.status === '直播中' && <MarkMoment key={current.id} radio={radio} />}
             {title && radio.recent[0] && (
               <>
@@ -326,10 +331,11 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
             </button>
             <button
               className="play-button"
-              aria-label={active ? '暂停电台' : '播放电台'}
+              aria-label={pending ? '取消连接' : failed ? '重试电台' : active ? '暂停电台' : '播放电台'}
+              title={pending ? '取消连接' : failed ? '重试电台' : undefined}
               onClick={radio.togglePlay}
             >
-              {active ? <Pause size={25} /> : <Play size={25} />}
+              {pending ? <Square size={20} /> : active ? <Pause size={25} /> : <Play size={25} />}
             </button>
             <button aria-label="下一台" onClick={radio.next}>
               <SkipForward size={22} />

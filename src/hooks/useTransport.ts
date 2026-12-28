@@ -31,7 +31,9 @@ export function transport(source: Source, p: Local, r: RadioPlayer, b: PodcastPl
     return {
       source,
       title: r.current.name,
-      detail: r.title || r.status,
+      detail: r.status === '直播中' && r.title ? r.title : r.status,
+      pending: r.active && r.status !== '直播中',
+      failed: r.status === '连接失败',
       url: stationImage(r.current),
       playing: r.active,
       time: 0,

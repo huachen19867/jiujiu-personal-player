@@ -405,7 +405,7 @@ function App() {
                   本地{player.isPlaying && <AudioLines size={15} />}
                 </a>:
                 <a key={id} href={lastRadioPage} aria-current={isRadio ? 'page' : undefined}>
-                  花音{(radio.active || podcast.active) && <AudioLines size={15} />}
+                  花音{(radio.status === '直播中' || podcast.active) && <AudioLines size={15} />}
                 </a>)}
               <button className="design-entry" aria-haspopup="dialog" aria-expanded={panel==='appearance'}
                 onClick={()=>setPanel('appearance')}>设置</button>

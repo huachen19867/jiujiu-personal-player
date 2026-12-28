@@ -43,7 +43,7 @@ export interface RadioPlayer {
   stations: Station[]; // Full catalogue
   visibleStations: Station[]; // Filtered for current tab. [] on recent.
   current: Station;
-  status: '待播放' | '连接中' | '直播中' | '切换线路' | '重新连接' | '缓冲中' | '已暂停' | '连接失败' | '定时结束';
+  status: '待播放' | '连接中' | '直播中' | '切换线路' | '重新连接' | '缓冲中' | '已暂停' | '已取消' | '连接失败' | '定时结束';
   active: boolean; // True during playback, connection and retry.
   title: string;
   notice: string;

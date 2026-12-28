@@ -107,6 +107,7 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
   let attempt = 0;
   let source = 0;
   let nativeOnly = false;
+  let nativeRetry = false;
   let watchdog: number | undefined;
   let current: HTMLAudioElement | undefined;
   let retire: () => void;
@@ -127,6 +128,7 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
       /Edg\//.test(navigator.userAgent) &&
       window.MediaSource?.isTypeSupported?.('audio/mpeg');
     let liveAt: number | undefined;
+    let waiting = false;
     audio.volume = 0;
     audio.muted = muted;
     let retired = false;
@@ -155,23 +157,32 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
         events.failed('网络已断开，联网后请重试。', false);
         return;
       }
-      if (liveAt !== undefined && Date.now() - liveAt >= 30000) attempt = 0;
-      if (attempt >= 2) {
+      if (liveAt !== undefined && Date.now() - liveAt >= 30000) {
+        attempt = 0;
+        nativeRetry = false;
+      }
+      // Try a second route once. A fetch blocked by CORS can still work in
+      // native audio, so don't spend the alternate route on that fallback.
+      const retryNative = buffered && error instanceof TypeError && !nativeRetry;
+      if (retryNative) nativeRetry = true;
+      const maxRetries = urls.length > 2 || (nativeRetry && urls.length > 1) ? 2 : 1;
+      if (attempt >= maxRetries) {
         events.failed(reason + '，请重试或换台。', true);
         return;
       }
-      // CORS failures on fetch can still work directly in <audio>.
-      nativeOnly = Boolean(buffered && error instanceof TypeError);
-      if (!nativeOnly) source = (source + 1) % urls.length;
+      if (!retryNative) source = (source + 1) % urls.length;
+      nativeOnly = nativeRetry || Boolean(buffered && urls.length === 1);
       attempt += 1;
-      watchdog = window.setTimeout(connect, attempt === 1 ? 350 : 1600);
+      watchdog = window.setTimeout(connect, attempt === 1 ? 350 : 700);
       events.status(urls[source] === url ? '重新连接' : '切换线路');
     }
 
     function wait() {
-      if (signal.aborted) return;
-      window.clearTimeout(watchdog);
-      const timeout = hls ? 23000 : station.zeno ? 18000 : liveAt !== undefined ? 15000 : 12000;
+      // Repeated waiting events do not mean progress. Only playing can
+      // end a wait and allow a new deadline for a subsequent buffer stall.
+      if (retired || waiting) return;
+      waiting = true;
+      const timeout = hls ? 23000 : station.zeno ? 18000 : liveAt !== undefined ? 15000 : 8000;
       watchdog = window.setTimeout(() => fail('连接超时'), timeout);
       if (liveAt !== undefined) events.status('缓冲中');
     }
@@ -180,10 +191,11 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
     audio.onended = () => fail('电台中断了直播');
     audio.onwaiting = wait;
     audio.onpause = () => {
-      if (!signal.aborted && !audio.error && !audio.ended) events.paused();
+      if (!retired && !audio.error && !audio.ended) events.paused();
     };
     audio.onplaying = () => {
-      if (signal.aborted) return;
+      if (retired) return;
+      waiting = false;
       window.clearTimeout(watchdog);
       ramp(audio, volume);
       events.status('直播中');

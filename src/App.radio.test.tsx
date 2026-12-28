@@ -132,7 +132,7 @@ it('keeps local music playing across navigation and cancels a connecting station
   await user.click(nav.getByRole('link', { name: '本地' }));
   const resume = await screen.findByRole('button', { name: '播放' });
   expect(radio.pause).not.toHaveBeenCalled();
-  expect(screen.getByLabelText('正在收听')).toHaveTextContent('连接中');
+  expect(screen.getByLabelText('正在连接电台')).toHaveTextContent('连接中');
   local.play.mockClear();
   await user.click(resume);
   expect(radio.pause).toHaveBeenCalledBefore(local.play);
