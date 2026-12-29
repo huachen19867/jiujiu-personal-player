@@ -40,7 +40,9 @@ export interface RadioPlayer {
   groups: RadioGroup[];
   editGroups: (groups: RadioGroup[]) => void;
   addStation: (station: Station) => Station;
-  stations: Station[]; // Full catalogue
+  removeStation: (id: string) => void;
+  removedStations: Station[];
+  stations: Station[]; // Available for playback
   visibleStations: Station[]; // Filtered for current tab. [] on recent.
   current: Station;
   status: '待播放' | '连接中' | '直播中' | '切换线路' | '重新连接' | '缓冲中' | '已暂停' | '已取消' | '连接失败' | '定时结束';

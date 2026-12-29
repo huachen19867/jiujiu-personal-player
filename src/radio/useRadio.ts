@@ -76,19 +76,30 @@ function shuffled(items: Station[]) {
 
 function createRadio(beforePlay: () => void) {
   const web = read<Station[]>('webStations', []);
-  let stations = defaults.concat(Array.isArray(web) ? web.filter(validStation) : []);
+  const removed = read<Station[]>('removedStations', []);
+  let removedStations = Array.isArray(removed)
+    ? removed.flatMap(s => defaults.find(d => d.id === s?.id) ?? (validStation(s) ? s : []))
+    : [];
+  const available = defaults.concat(Array.isArray(web) ? web.filter(validStation) : []);
+  let stations = available.filter(s => !removedStations.some(x => x.id === s.id));
+  if (!stations.length) {
+    stations = available;
+    removedStations = [];
+  }
   const byId = (id:string) => stations.find(s=>s.id===id);
+  const known = (id: string) => byId(id) ?? removedStations.find(s => s.id === id);
   const savedGroups = read<RadioGroup[]>('groups', presets);
   let groups = Array.isArray(savedGroups) ? savedGroups.filter(g=>g && typeof g.id==='string' &&
     (g.id==='study'||g.id==='elegant'||g.id.startsWith('group-')) && typeof g.name==='string' &&
-    typeof g.icon==='string' && Array.isArray(g.ids) && g.ids.some(id=>byId(id))) : presets;
+    typeof g.icon==='string' && Array.isArray(g.ids)) : presets;
+  const visibleGroups = () => groups.map(g => ({...g, ids: g.ids.filter(id => byId(id))}));
   let stream: LiveStream | undefined;
   let started: number | undefined;
   let stopAt = 0;
   let round: Station[] = [];
   let position = -1;
   const savedQueue = read<RadioQueue>('queue', read<boolean>('studyMode', false) === true ? 'study' : 'all');
-  const initialQueue = groups.some(g=>g.id===savedQueue) ? savedQueue : 'all';
+  const initialQueue = visibleGroups().some(g=>g.id===savedQueue && g.ids.length) ? savedQueue : 'all';
   let activeQueue: RadioQueue = initialQueue;
   const savedCategory = read<RadioCategory>('category', '');
   const category = stations.some((s) => s.category === savedCategory) ? savedCategory : '';
@@ -104,7 +115,8 @@ function createRadio(beforePlay: () => void) {
 
   let state: RadioPlayer = {
     stations,
-    groups,
+    groups: visibleGroups(),
+    removedStations,
     editGroups(next) {
       groups=next;
       save('groups', next);
@@ -114,16 +126,50 @@ function createRadio(beforePlay: () => void) {
       selectQueue(activeQueue,state.category);
       if(previous==='likes'||previous==='recent')update({tab:previous});
     },
+    removeStation(id) {
+      const station = byId(id);
+      if (!station || stations.length <= 1) return;
+      const removingCurrent = state.current === station;
+      if (removingCurrent) release();
+      stations = stations.filter(s => s !== station);
+      removedStations = [station, ...removedStations];
+      saveCatalogue();
+      const nextLikes = state.likes.filter(like => like !== id);
+      const recent = state.recent.filter(entry => entry.id !== id);
+      save('likes', nextLikes);
+      save('recent', recent);
+      const nextGroups = visibleGroups();
+      if (!nextGroups.some(g => g.id === activeQueue && g.ids.length)) activeQueue = 'all';
+      const filter = stations.some(s => s.category === state.category) ? state.category : '';
+      const tab = state.tab === 'likes' || state.tab === 'recent' ? state.tab : activeQueue;
+      save('category', filter);
+      save('queue', activeQueue);
+      queue = queueFor(activeQueue, filter);
+      round = [];
+      slot = dayStation();
+      const changes: Partial<RadioPlayer> = {
+        stations, removedStations, groups: nextGroups, likes: nextLikes, recent, tab, category: filter,
+      };
+      if (removingCurrent) {
+        const current = state.mode === 'day' ? slot : queue[0];
+        save('station', current.id);
+        Object.assign(changes, {current, active: false, status: '待播放', title: '', notice: '', remainingSeconds: null});
+      }
+      update(changes);
+    },
     addStation(station) {
       const existing=byId(station.id) || stations.find(s=>s.url===station.url);
       if(existing)return existing;
-      if(!validStation(station))throw Error('无效的网络电台');
-      stations=[...stations,station];
-      save('webStations',stations.slice(defaults.length));
-      queue=queueFor(activeQueue,state.category);
-      round=[];
-      update({stations,tab:state.tab});
-      return station;
+      const restore = removedStations.find(s => s.id === station.id || s.url === station.url);
+      if (!restore && !validStation(station)) throw Error('无效的网络电台');
+      const added = restore ?? station;
+      removedStations = removedStations.filter(s => s !== added);
+      stations = [...stations, added];
+      saveCatalogue();
+      queue = queueFor(activeQueue, state.category);
+      round = [];
+      update({stations, removedStations, groups: visibleGroups(), tab: state.tab});
+      return added;
     },
     visibleStations: queue,
     current: mode === 'day' ? slot : selected && queue.includes(selected) ? selected : queue[0],
@@ -140,7 +186,7 @@ function createRadio(beforePlay: () => void) {
     timerMinutes: 0,
     rotationSeconds: validInterval(savedInterval) ? savedInterval : defaultRotationSeconds,
     likes: Array.isArray(likes) ? likes.filter((id) => byId(id)) : [],
-    songs: entries('songs',byId),
+    songs: entries('songs',known),
     recent: entries('recent',byId),
     setTab,
     setCategory,
@@ -167,6 +213,11 @@ function createRadio(beforePlay: () => void) {
     previous: () => play(adjacent(-1)),
   };
 
+  function saveCatalogue() {
+    save('removedStations', removedStations);
+    save('webStations', stations.filter(validStation));
+  }
+
   function update(changes: Partial<RadioPlayer>) {
     state = { ...state, ...changes };
     if (changes.tab || changes.likes) {
@@ -186,13 +237,15 @@ function createRadio(beforePlay: () => void) {
       const members=group.ids.map(byId).filter((s):s is Station=>!!s);
       if(members.length)return members;
     }
-    return filter ? stations.filter((s) => s.category === filter) : stations;
+    const filtered = filter ? stations.filter(s => s.category === filter) : stations;
+    return filtered.length ? filtered : stations;
   }
 
   function dayStation() {
     const hour = new Date().getHours();
     const index = schedule.reduce((prev, [start], i) => (hour >= start ? i : prev), 0);
-    return queue === stations ? byId(schedule[index][1])! : queue[index % queue.length];
+    const scheduled = queue === stations ? byId(schedule[index][1]) : undefined;
+    return scheduled ?? queue[index % queue.length];
   }
 
   function selectedStation() {
@@ -247,7 +300,7 @@ function createRadio(beforePlay: () => void) {
   }
 
   function setCategory(filter: RadioCategory) {
-    selectQueue('all', filter);
+    selectQueue('all', stations.some(s => s.category === filter) ? filter : '');
   }
 
   function setMode(next: RadioMode, rotationSeconds = state.rotationSeconds) {
@@ -313,6 +366,7 @@ function createRadio(beforePlay: () => void) {
   }
 
   function play(station: Station, skips?: number, notice = '') {
+    if (!byId(station.id)) return;
     release();
     beforePlay();
     if (!queue.includes(station)) {

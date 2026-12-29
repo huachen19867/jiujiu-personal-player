@@ -60,8 +60,8 @@ it('isolates local tools and groups music and podcasts under the radio navigatio
   await user.upload(screen.getByLabelText('导入本地文件'), new File(['test'], '春.mp3', { type: 'audio/mpeg' }));
   await user.click(main.getByRole('link', { name: '花音' }));
   const sub = within(await screen.findByRole('navigation', { name: '花音电台内容' }));
-  expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['音乐', '播客']);
-  expect(sub.getByText('音乐')).toHaveAttribute('aria-current', 'page');
+  expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['电台', '播客']);
+  expect(sub.getByText('电台')).toHaveAttribute('aria-current', 'page');
   expect(screen.queryByLabelText('导入本地文件')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('搜索歌曲')).not.toBeInTheDocument();
   fireEvent.drop(screen.getByRole('main'), {
@@ -102,7 +102,7 @@ it('persists independent skins and startup order without overriding explicit lin
   expect(screen.getByRole('main')).toHaveAttribute('data-page', 'radio');
   expect(screen.getByRole('main')).toHaveAttribute('data-skin', 'record');
   expect(screen.queryByLabelText('跳过开屏')).not.toBeInTheDocument();
-  expect(within(screen.getByLabelText('主导航')).getAllByRole('link').map(a=>a.textContent)).toEqual(['花音','本地']);
+  expect(within(screen.getByLabelText('主导航')).getAllByRole('link').map(a=>a.textContent)).toEqual(['花音','电台','播客','本地']);
   expect(fetch).not.toHaveBeenCalled();
   second.unmount();
   history.replaceState(null, '', '/#local');
@@ -253,7 +253,8 @@ it('opens podcasts from the radio section, searches and remembers subscriptions 
   const user = userEvent.setup();
   history.replaceState(null, '', '/#radio');
   const { unmount } = render(<App />);
-  expect(within(screen.getByRole('navigation', { name: '主导航' })).getAllByRole('link')).toHaveLength(2);
+  expect(Array.from(screen.getByLabelText('主导航').querySelectorAll('a,button'), el => el.textContent))
+    .toEqual(['本地', '花音', '电台', '播客', '设置']);
   await user.click(screen.getByRole('link', { name: '播客' }));
   await user.type(await screen.findByLabelText('搜索节目或主播'), '听风');
   await user.click(await screen.findByRole('button', { name: '听风集' }));
@@ -283,7 +284,7 @@ it('hands off audio to and from a podcast, restores position and links to a fail
   first.currentTime = 132;
   await user.selectOptions(screen.getByLabelText('播客倍速'), '1.5');
   expect(first.playbackRate).toBe(1.5);
-  await user.click(sub.getByRole('link', { name: '音乐' }));
+  await user.click(sub.getByRole('link', { name: '电台' }));
   expect(await screen.findByLabelText('正在收听')).toHaveTextContent('一次访谈');
   await user.click(await screen.findByLabelText('播放电台'));
   expect(first.pause).toHaveBeenCalledTimes(1);
@@ -334,6 +335,40 @@ it('filters and reverses the current show without starting audio or fetching aga
   expect(screen.getByText('新访谈')).toBeInTheDocument();
   expect(lookup).toHaveBeenCalledTimes(calls);
   expect(players).toHaveLength(1);
+});
+
+it('requires a fresh click to confirm a long press and leaves playback untouched on cancel', () => {
+  history.replaceState(null, '', '/#radio');
+  const ui = render(<App />);
+  const tile = screen.getByLabelText(/^收听 Radio Meuh /);
+  vi.useFakeTimers();
+  try {
+    // jsdom versions without PointerEvent otherwise discard button and coordinates.
+    const pointer = (type: string, y = 30) => fireEvent(tile, Object.assign(
+      new MouseEvent(type, {bubbles: true, button: 0, clientX: 20, clientY: y}),
+      {pointerId: 1, isPrimary: true},
+    ));
+    pointer('pointerdown');
+    pointer('pointermove', 68);
+    act(() => vi.advanceTimersByTime(600));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    pointer('pointerdown');
+    act(() => vi.advanceTimersByTime(600));
+    const modal = screen.getByRole('dialog', {name: '删除电台'});
+    const confirm = within(modal).getByText('确认删除');
+    pointer('pointerup');
+    fireEvent.click(confirm, {detail: 1});
+    expect(modal).toBeInTheDocument();
+    fireEvent.click(within(modal).getByText('取消'));
+    expect(tile).toBeInTheDocument();
+    expect(players).toHaveLength(1);
+    fireEvent.keyDown(tile, {key:'Delete'});
+    fireEvent.click(screen.getByText('确认删除'));
+    expect(tile).not.toBeInTheDocument();
+    ui.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('adds directory stations on demand and edits the built-in groups without losing likes', async () => {

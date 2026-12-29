@@ -30,6 +30,7 @@ import { formatDuration } from '../lib/format';
 import type { RadioCategory, RadioEntry, RadioPlayer, RadioTab, Station } from '../radio/types';
 import { RotationSettings, modeLabel } from './RotationSettings';
 
+import { useStationRemoval } from './StationRemoval';
 import { GroupEditor, GroupIcon, StationSearch } from './RadioDiscovery';
 const searchUrl = (title: string) => 'https://www.bing.com/search?q=' + encodeURIComponent(title + ' 音乐');
 
@@ -56,6 +57,9 @@ export function StationGrid({ stations, radio, preview, onChoose }: GridProps) {
           <div className={'station' + (current && (!preview || playing) ? ' selected' : '')} key={station.id}>
             <button
               className="station-tune"
+              data-station={station.id}
+              title="长按或右键删除电台"
+              aria-keyshortcuts="Delete"
               aria-label={(pending ? '取消连接 ' : playing ? '暂停 ' : '收听 ') + station.name + ' ' + station.genre}
               onClick={() => {
                 if (playing) radio.stop();
@@ -141,14 +145,17 @@ function HistoryRows({
   return (
     <ul className="radio-history">
       {items.map((entry, index) => {
-        const station = radio.stations.find((s) => s.id === entry.id);
+        const available = radio.stations.find(s => s.id === entry.id);
+        const station = available ?? radio.removedStations.find(s => s.id === entry.id);
         if (!station) return null;
         const date = new Date(entry.at);
         return (
           <li key={entry.id + '-' + entry.at + '-' + index}>
             <button
               className="history-live"
-              aria-label={'收听 ' + station.name + ' 当前直播'}
+              disabled={!available}
+              data-station={available?.id}
+              aria-label={available ? '收听 ' + station.name + ' 当前直播' : station.name + ' 已删除'}
               onClick={() => radio.play(station)}
             >
               <Cover station={station} />
@@ -213,6 +220,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
       return false;
     }
   });
+  const removal = useStationRemoval(radio);
   const [managing, setManaging] = useState(false);
   const [editing, setEditing] = useState(false);
   useEffect(()=>{ if(!searching)setQuery(''); },[searching]);
@@ -248,7 +256,8 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
   },[current,cinema,tab,radio.category]);
 
   return (
-    <div className="radio-page">
+    <div className="radio-page" {...removal.events}>
+      {removal.dialog}
       <div className="hero radio-hero" ref={heroRef}>
         {skin==='record' && <Jacket station={current} script={signature} caption={headline}/>}
         <div className="scene-tools">
@@ -367,7 +376,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
       </div>
       {cinema && !searching && (
         <div className="hana-presets" aria-label="快捷选台">
-          {rail.map(s=><button key={s.id} aria-label={'切换到 '+s.name} title={s.name}
+          {rail.map(s=><button key={s.id} data-station={s.id} aria-label={'切换到 '+s.name} title={s.name + ' · 长按或右键删除'}
             aria-current={s.id===current.id?'true':undefined}
             onClick={()=>s.id===current.id ? radio.togglePlay() : radio.play(s)}>
             <Cover station={s}/><span>{s.name}</span>
@@ -384,7 +393,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
         <div className="radio-toolbar">
           <nav className="radio-tabs" aria-label="电台分区">
             <button aria-current={!keyword && tab==='all'?'page':undefined} onClick={()=>chooseTab('all')}><Library size={17}/>全部电台</button>
-            {radio.groups.map(g=><button key={g.id} aria-current={!keyword && tab===g.id?'page':undefined}
+            {radio.groups.filter(g=>g.ids.length).map(g=><button key={g.id} aria-current={!keyword && tab===g.id?'page':undefined}
               onClick={()=>chooseTab(g.id)}><GroupIcon name={g.icon}/>{g.name}</button>)}
             <button aria-current={!keyword && tab==='likes'?'page':undefined} onClick={()=>chooseTab('likes')}><Heart size={17}/>喜欢</button>
             <button aria-current={!keyword && tab==='recent'?'page':undefined} onClick={()=>chooseTab('recent')}><History size={17}/>最近收听</button>

@@ -42,6 +42,16 @@ export function GroupEditor({radio,close}:{radio:RadioPlayer;close:()=>void}){
         <Plus size={17}/>新建分组
       </button>
       <p>编辑分组只会改变分类和轮播范围，不影响原有电台与收藏。</p>
+      {radio.removedStations.length > 0 && <details className="removed-stations">
+        <summary>已删除电台（{radio.removedStations.length}）</summary>
+        <div className="member-list">
+          {radio.removedStations.map(s => (
+            <button key={s.id} className="group-row" aria-label={'恢复 ' + s.name} onClick={() => radio.addStation(s)}>
+              <i style={coverStyle(s)} /><strong>{s.name}</strong><small>恢复</small>
+            </button>
+          ))}
+        </div>
+      </details>}
     </> : remove ? <>
       <p>删除「{draft.name}」分组？组内电台仍保留在全部电台中。</p>
       <div className="edit-actions"><button onClick={()=>setRemove(false)}>取消</button>

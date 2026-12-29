@@ -36,7 +36,7 @@ export function RadioShelf({
       <ul>
         {radio.songs.map((entry) => {
           const track = entry.localSongId ? library.get(entry.localSongId) : undefined;
-          const station = radio.stations.find((s) => s.id === entry.id);
+          const station = radio.stations.find(s => s.id === entry.id) ?? radio.removedStations.find(s => s.id === entry.id);
           return (
             <li key={entry.id + ':' + entry.title}>
               <button className="shelf-info" onClick={() => open(entry)}>
@@ -85,7 +85,7 @@ export function RadioTrack({ entry, radio, playlists, target, add, play, close }
   const saved = radio.songs.find((s) => s.id === entry.id && s.title === entry.title);
   const linkedId = saved?.localSongId;
   const matches = useMemo(() => candidates(playlists, query, linkedId), [playlists, query, linkedId]);
-  const station = radio.stations.find((s) => s.id === entry.id);
+  const station = radio.stations.find(s => s.id === entry.id) ?? radio.removedStations.find(s => s.id === entry.id);
   useEffect(() => {
     const el = modal.current!;
     el.showModal();

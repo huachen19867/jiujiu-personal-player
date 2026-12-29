@@ -106,6 +106,62 @@ describe('花音电台', () => {
     expect(latest().src).toMatch(/hls[.]m3u8$/);
   });
 
+  it('removes a web station without disturbing another stream or losing saved tracks', () => {
+    const {result, unmount} = renderHook(() => useRadio(vi.fn()));
+    const station = {...result.current.current, id:'awb_0123456789abcdef0123', name:'Example',
+      url:'https://example.org/test', site:'https://example.org', tile:1};
+    act(() => {
+      result.current.addStation(station);
+      result.current.toggleLike(station.id);
+      result.current.editGroups([{id:'group-one', name:'一个台', icon:'moon', ids:[station.id]}]);
+      result.current.setTab('group-one');
+      result.current.play(station);
+      latest().onplaying!();
+      result.current.toggleSong({id:station.id, title:'Saved', at:1, localSongId:'keep'});
+      result.current.removeStation(station.id);
+    });
+    expect(latest().pause).toHaveBeenCalledOnce();
+    expect(result.current.active).toBe(false);
+    expect(result.current.tab).toBe('all');
+    expect(result.current.likes).not.toContain(station.id);
+    expect(result.current.recent).toHaveLength(0);
+    expect(result.current.groups[0].ids).toEqual([]);
+    expect(result.current.stations).not.toContain(station);
+    expect(JSON.parse(localStorage.getItem('hanane.webStations')!)).toEqual([]);
+    unmount();
+    const next = renderHook(() => useRadio(vi.fn())).result;
+    expect(next.current.songs[0].localSongId).toBe('keep');
+    expect(next.current.removedStations[0].id).toBe(station.id);
+    act(() => {
+      next.current.addStation(station);
+      next.current.play();
+      latest().onplaying!();
+      next.current.removeStation(station.id);
+    });
+    expect(next.current.status).toBe('直播中');
+    expect(latest().pause).not.toHaveBeenCalled();
+  });
+
+  it('keeps a valid schedule and region when removing a built-in station', () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 13));
+    const {result,unmount} = renderHook(() => useRadio(vi.fn()));
+    act(() => {
+      result.current.setMode('day');
+      result.current.removeStation('jpop');
+      result.current.setCategory('中');
+      result.current.removeStation('guofeng');
+      result.current.removeStation('tianlai');
+    });
+    expect(result.current.category).toBe('');
+    expect(result.current.stations).toContain(result.current.current);
+    unmount();
+    const next = renderHook(() => useRadio(vi.fn())).result;
+    expect(next.current.stations).toContain(next.current.current);
+    expect(next.current.stations).toHaveLength(38);
+    act(() => next.current.addStation(next.current.removedStations.find(s => s.id === 'jpop')!));
+    expect(next.current.stations).toHaveLength(39);
+  });
+
   it('bounds a stalled Radio Meuh connection even if waiting fires repeatedly', () => {
     const { result } = renderHook(() => useRadio(vi.fn()));
     const station = result.current.stations.find(s => s.id === 'meuh')!;

@@ -9,6 +9,24 @@
 .design-entry:hover,.design-entry[aria-expanded=true]{color:var(--hot)}
 .app-shell:not([data-skin=classic]) .site-header{box-shadow:none;border-bottom:1px solid var(--rule);position:relative;top:auto;background:none;backdrop-filter:none}
 .app-shell .nav-stack a{white-space:nowrap}
+.nav-area{display:flex;align-items:center;gap:12px}
+@media(max-width:750px){
+ .nav-area{gap:9px}
+ .nav-stack .design-entry{margin-left:auto}
+}
+@media(max-width:375px){
+ .nav-area{gap:5px}
+ .nav-stack .nav-area .radio-kind a{padding-inline:5px}
+}
+.station-tune,.hana-presets button,.history-live{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.sheet.remove-station{width:min(380px,92vw);color:var(--ink);background:var(--paper)}
+.remove-station .station-summary{display:flex;align-items:center;gap:13px;margin:16px 0;overflow-wrap:anywhere}
+.remove-station .station-cover{width:48px;height:48px;flex:none;border-radius:11px}
+.remove-station p{font-size:14px;color:var(--quiet);line-height:1.7;margin-bottom:18px}
+.remove-station .edit-actions .confirm-remove{background:var(--danger,#aa3535);color:white}
+.removed-stations{margin-top:16px}
+.removed-stations summary{cursor:pointer;font-size:14px;color:var(--quiet);padding:6px 0}
+.removed-stations .group-row small{color:var(--hot)}
 @media(max-width:890px){
  .site-header .design-entry{font-size:14px}
  .site-header .site-title{gap:6px}

@@ -15,7 +15,7 @@ import {
   FolderPlus,
   FileMusic,
   Mic2,
-  Music2,
+  Radio,
   Podcast,
   Pause,
   Plus,
@@ -398,29 +398,35 @@ function App() {
             {skin==='classic' ? <><span className="record-logo" aria-hidden="true"/>{APP_BRAND.displayName}</> :
               <><Bloom/>花音<small>HANA</small></>}
           </div>
-          <div className="nav-stack">
-            <nav className="primary-nav" aria-label="主导航">
-              {(design.first==='radio'?['radio','local']:['local','radio']).map(id=>id==='local'?
-                <a key={id} href="#local" aria-current={!isRadio ? 'page' : undefined}>
-                  本地{player.isPlaying && <AudioLines size={15} />}
-                </a>:
-                <a key={id} href={lastRadioPage} aria-current={isRadio ? 'page' : undefined}>
-                  花音{(radio.status === '直播中' || podcast.active) && <AudioLines size={15} />}
-                </a>)}
-              <button className="design-entry" aria-haspopup="dialog" aria-expanded={panel==='appearance'}
-                onClick={()=>setPanel('appearance')}>设置</button>
-            </nav>
-            {isRadio && (
-              <nav className="radio-kind" aria-label="花音电台内容">
-                <a href="#radio" aria-current={!isPodcast ? 'page' : undefined}>
-                  <Music2 size={16} />音乐
-                </a>
-                <a href="#radio/podcasts" aria-current={isPodcast ? 'page' : undefined}>
-                  <Podcast size={16} />播客
-                </a>
-              </nav>
-            )}
-          </div>
+          <nav className="nav-stack" aria-label="主导航">
+            {(design.first === 'radio' ? ['radio', 'local'] : ['local', 'radio']).map(id => (
+              <div key={id} className="nav-area">
+                <span className="primary-nav">
+                  {id === 'local' ? (
+                    <a href="#local" aria-current={!isRadio ? 'page' : undefined}>
+                      本地{player.isPlaying && <AudioLines size={15} />}
+                    </a>
+                  ) : (
+                    <a href={lastRadioPage} aria-current={isRadio ? 'page' : undefined}>
+                      花音{(radio.status === '直播中' || podcast.active) && <AudioLines size={15} />}
+                    </a>
+                  )}
+                </span>
+                {id === 'radio' && isRadio && (
+                  <nav className="radio-kind" aria-label="花音电台内容">
+                    <a href="#radio" aria-current={!isPodcast ? 'page' : undefined}>
+                      <Radio size={16} />电台
+                    </a>
+                    <a href="#radio/podcasts" aria-current={isPodcast ? 'page' : undefined}>
+                      <Podcast size={16} />播客
+                    </a>
+                  </nav>
+                )}
+              </div>
+            ))}
+            <button className="design-entry" aria-haspopup="dialog" aria-expanded={panel==='appearance'}
+              onClick={()=>setPanel('appearance')}>设置</button>
+          </nav>
           <div className="header-actions">
             {!isPodcast && (
               <button
