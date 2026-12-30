@@ -1,5 +1,9 @@
 @font-face{font-family:Interview;src:url(/fonts/Interviews.ttf);font-display:swap}
-.podcasts{--print:Georgia,Interview,"Songti SC",STSong,SimSun,serif}
+/* Interview only covers the fixed labels. Dynamic titles need a full CJK family. */
+.podcasts{
+  --print:"Noto Serif SC","Songti SC",STSong,SimSun,serif;
+  --print-label:Interview,var(--print);
+}
 html .podcasts .pod-landscape {
   --veil:linear-gradient(90deg,#f3eee3 0%,#f3eee3d4 24%,transparent 52%);
   background:var(--veil),url(/radio/paper-landscape.webp) 60% center / cover;
@@ -15,9 +19,9 @@ html[data-theme=night] .podcasts .pod-landscape {
   color:var(--ink);
 }
 .pod-landscape>div{width:min(53%,560px)}
-.pod-landscape h1{font:normal clamp(32px,4vw,57px)/1.22 var(--print);letter-spacing:.07em;margin:6px 0 9px}
+.pod-landscape h1{font:600 clamp(32px,4vw,57px)/1.22 var(--print);letter-spacing:.07em;margin:6px 0 9px}
 .pod-landscape h1 span{
-  display:inline-block;font:normal 13px/1.2 var(--print);vertical-align:middle;margin-left:10px;
+  display:inline-block;font:normal 13px/1.2 var(--print-label);vertical-align:middle;margin-left:10px;
   background:#ad4227;color:#fff7ef;text-align:center;letter-spacing:0;padding:4px;border-radius:3px;transform:rotate(4deg)
 }
 .pod-landscape p{margin:0 0 15px;font-size:14px;text-wrap:pretty}
@@ -40,7 +44,7 @@ html[data-theme=night] .podcasts .pod-landscape {
 .paper-list .selected .issue>span,.paper-episode:enabled:is(:hover,:focus-visible) .issue>span{opacity:1}
 .paper-list .selected .issue i,.paper-episode:enabled:is(:hover,:focus-visible) .issue i{opacity:0}
 .issue-copy{flex:1;min-width:0}
-.paper-list strong{font:normal 18px/1.55 var(--print);letter-spacing:.025em;text-wrap:pretty}
+.paper-list strong{font:550 18px/1.55 var(--print);letter-spacing:.025em;text-wrap:pretty}
 .paper-list .issue-copy small{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--quiet);margin-top:6px}
 .issue-copy b{font-weight:500;color:var(--ink);overflow-wrap:anywhere}
 .issue-offset,.paper-episode:enabled:hover strong{color:var(--hot)}
