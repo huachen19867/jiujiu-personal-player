@@ -538,17 +538,20 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: '播放' }));
     expect(await screen.findByText('正在播放 歌单一')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '查看 歌单二' }));
-    expect(screen.getByRole('button', { name: '打开歌单二导入方式' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '打开歌单二导入方式' }));
-    await user.click(screen.getByRole('menuitem', { name: '选歌曲导入歌单二' }));
+    const switcher = within(screen.getByLabelText('歌单切换'));
+    await user.click(switcher.getByRole('button', { name: '查看 歌单二' }));
+    const importButton = switcher.getByRole('button', { name: '打开歌单二导入方式' });
+    expect(importButton).toBeInTheDocument();
+    await user.click(importButton);
+    await user.click(switcher.getByRole('menuitem', { name: '选歌曲导入歌单二' }));
 
-    await user.click(screen.getByRole('button', { name: '选择播放范围' }));
-    await user.click(screen.getByRole('checkbox', { name: '纳入播放 歌单二' }));
+    const current = within(screen.getByLabelText('当前播放'));
+    await user.click(current.getByRole('button', { name: '选择播放范围' }));
+    await user.click(current.getByRole('checkbox', { name: '纳入播放 歌单二' }));
 
     expect(screen.getByText('正在播放 歌单一')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '暂停' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: '纳入播放 歌单二' })).toBeChecked();
+    expect(current.getByRole('checkbox', { name: '纳入播放 歌单二' })).toBeChecked();
   });
 
   it('uses the play button to start a selected playback playlist even while viewing an empty playlist', async () => {

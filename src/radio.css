@@ -16,7 +16,7 @@
 }
 .radio-tabs [aria-current],.radio-tabs button:hover,.radio-tools label:hover,.timer-set,.discovery-head a:hover { color:var(--accent) }
 .radio-tabs [aria-current]::after {
-  content:''; position:absolute; bottom:-1px; left:0; width:100%; height:2px; border-radius:2px; background:var(--accent);
+  content:''; position:absolute; bottom:0; left:0; width:100%; height:2px; border-radius:2px; background:var(--accent);
 }
 .radio-tools { gap:20px; font-size:14px; color:var(--text-secondary) }
 .radio-tools label { gap:6px; position:relative; min-height:40px; white-space:nowrap }
@@ -34,7 +34,19 @@
 .station-text strong { display:block; font-size:16px; line-height:1.32; font-weight:600; overflow-wrap:anywhere }
 .station-text small { gap:5px; margin-top:5px; font-size:13px; color:var(--text-tertiary); letter-spacing:.02em }
 .station-text small svg { color:var(--accent) }
+@media (prefers-reduced-motion:no-preference) {
+  .station.selected .lucide-audio-lines path { transform-origin:center; animation:station-level .72s ease-in-out infinite alternate }
+  .station.selected .lucide-audio-lines path:nth-child(even) { animation-delay:-.5s; animation-duration:.58s }
+  .station.selected .lucide-audio-lines path:nth-child(3n) { animation-delay:-.28s; animation-duration:.84s }
+}
+@keyframes station-level { from { transform:scaleY(.44) } to { transform:scaleY(1.08) } }
 .station-like { justify-content:center; width:35px; height:40px; color:#9498a6 }
+.station-like[aria-pressed=true],.radio-controls button[aria-pressed=true] { opacity:1; color:var(--hot) }
+@media (hover:hover) {
+  .station-like { transition:opacity .18s ease,color .16s }
+  .station-like[aria-pressed=false] { opacity:.22 }
+  .station:is(:hover,:focus-within) .station-like,.station-like:focus-visible { opacity:1 }
+}
 .station-like:hover,.radio-history a:hover,.radio-history button:hover { color:var(--accent) }
 .station:hover { background:#ffffff08 }
 .station.selected { background:var(--accent-soft); color:var(--accent) }
@@ -138,7 +150,6 @@
   .station-grid:not(.featured) .tune-symbol { display:none }
   .station-like { position:absolute; left:1px; bottom:0; height:27px; width:27px; border-radius:50%; background:#12151dcc }
   .station-like svg { width:13px; height:13px }
-  .station-like[aria-pressed=false] { display:none }
   .radio-tabs { padding:0 2px }
 }
 @media (max-width:420px) {
@@ -209,4 +220,5 @@
   50% { transform:translate(-94px,175px) rotate(136deg) rotateY(236deg) }
   to { transform:translate(-164px,460px) rotate(260deg) rotateY(465deg); opacity:0 }
 }
+@media (max-width:540px) and (hover:none) { .station-like[aria-pressed=false] { display:none } }
 @media(prefers-reduced-motion:reduce) { .radio-petals,.scene-tools .petal-switch { display:none } }

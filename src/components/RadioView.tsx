@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ArrowUpRight,
   AudioLines,
@@ -88,7 +88,7 @@ export function StationGrid({ stations, radio, preview, onChoose }: GridProps) {
                 aria-label={(liked ? '取消喜欢 ' : '喜欢 ') + station.name}
                 onClick={() => radio.toggleLike(station.id)}
               >
-                <Heart size={16} />
+                <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
               </button>
             )}
           </div>
@@ -98,21 +98,27 @@ export function StationGrid({ stations, radio, preview, onChoose }: GridProps) {
   );
 }
 
-export function SongStar({ radio, entry }: { radio: RadioPlayer; entry: RadioEntry }) {
+export function SongStar({ radio, entry, labeled = false }: { radio: RadioPlayer; entry: RadioEntry; labeled?: boolean }) {
   const saved = radio.songs.some((song) => song.id === entry.id && song.title === entry.title);
   return (
     <button
+      className={labeled ? 'track-link' : undefined}
       aria-label={saved ? '取消收藏曲目' : '收藏曲目'}
       title={saved ? '取消收藏曲目' : '保存到花音电台 · 电台收藏'}
       aria-pressed={saved}
       onClick={() => radio.toggleSong(entry)}
     >
-      <Star size={17} />
+      <Star size={labeled ? 16 : 17} fill={saved ? 'currentColor' : 'none'} />
+      {labeled && (saved ? '已存曲目' : '存曲目')}
     </button>
   );
 }
 
-function MarkMoment({ radio }: { radio: RadioPlayer }) {
+export function countdownLabel(seconds: number) {
+  return seconds < 60 ? seconds + ' 秒后切换' : formatDuration(seconds) + ' 后切换';
+}
+
+export function MarkMoment({ radio }: { radio: RadioPlayer }) {
   const [marked, setMarked] = useState(false);
   useEffect(() => {
     if (!marked) return;
@@ -225,6 +231,21 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
   const [managing, setManaging] = useState<RadioGroup | 'new' | 'list'>();
   const removal = useRadioPress(radio, setManaging);
   const [editing, setEditing] = useState(false);
+  const tabs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const strip = tabs.current;
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+    const selected = strip.querySelector<HTMLButtonElement>('[aria-current]');
+    if (!selected?.scrollIntoView) return;
+    const bounds = strip.getBoundingClientRect();
+    const button = selected.getBoundingClientRect();
+    if (button.left >= bounds.left && button.right <= bounds.right) return;
+    selected.scrollIntoView({
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  }, [tab, searching]);
   useEffect(()=>{ if(!searching)setQuery(''); },[searching]);
   const keyword = searching ? query.trim().toLowerCase() : '';
   const matches = keyword
@@ -307,9 +328,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
             <i /> <span role="status">{radio.status}</span>
             {radio.remainingSeconds !== null && (
               <button className="countdown" onClick={() => setEditing(true)} title="修改切台时间">
-                {radio.remainingSeconds < 60
-                  ? radio.remainingSeconds + ' 秒后切换'
-                  : formatDuration(radio.remainingSeconds) + ' 后切换'}
+                {countdownLabel(radio.remainingSeconds)}
               </button>
             )}
           </div>
@@ -324,7 +343,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
             {!title && radio.status === '直播中' && <MarkMoment key={current.id} radio={radio} />}
             {title && radio.recent[0] && (
               <>
-                <SongStar radio={radio} entry={radio.recent[0]} />
+                <SongStar radio={radio} entry={radio.recent[0]} labeled />
                 <button
                   className="track-link"
                   aria-label="关联本地音乐"
@@ -356,7 +375,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
               aria-pressed={liked}
               onClick={() => radio.toggleLike()}
             >
-              <Heart size={21} />
+              <Heart size={21} fill={liked ? 'currentColor' : 'none'} />
             </button>
             <div className="volume-control">
               <button aria-label={silent ? '恢复声音' : '静音'} onClick={radio.toggleMute}>
@@ -393,7 +412,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
       {!searching && tab !== 'likes' && shelf}
       <section className="radio-library" aria-label="电台列表">
         <div className="radio-toolbar">
-          <nav className="radio-tabs" aria-label="电台分区">
+          <nav ref={tabs} className="radio-tabs" aria-label="电台分区">
             <button aria-current={!keyword && tab==='all'?'page':undefined} onClick={()=>chooseTab('all')}><Library size={17}/>全部电台</button>
             {radio.groups.filter(g => g.ids.length).map(g => {
               const selected = !keyword && tab === g.id;

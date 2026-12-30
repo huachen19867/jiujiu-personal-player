@@ -153,16 +153,21 @@ function App() {
   const active = playing ?? dockSource ?? page;
   const t = transport(active, player, radio, podcast, art.url);
   const showDock = active === 'podcasts' ? !!podcast.item : active === 'radio' || !!song || !!player.totalSongCount;
-  const [heroVisible, setHeroVisible] = useState(false);
+  const [heroVisible, setHeroVisible] = useState<boolean | null>(null);
+  const inlineRadio = page === 'radio' && active === 'radio' && !radioSearch &&
+    (heroVisible ?? (Boolean(window.IntersectionObserver) && window.scrollY < 8));
   useEffect(() => {
-    if (page!=='radio' || skin!=='cinema' || !hero.current || !window.IntersectionObserver) {
-      setHeroVisible(false);
+    if (page !== 'radio' || radioSearch || !hero.current || !window.IntersectionObserver) {
+      setHeroVisible(null);
       return;
     }
-    const observer = new IntersectionObserver(([entry])=>setHeroVisible(entry.intersectionRatio>=0.45), {threshold:0.45});
+    const threshold = 0.35;
+    const observer = new IntersectionObserver(([entry]) => {
+      setHeroVisible(entry.intersectionRatio >= threshold);
+    }, { threshold });
     observer.observe(hero.current);
-    return ()=>observer.disconnect();
-  }, [page,skin]);
+    return () => observer.disconnect();
+  }, [page, radioSearch]);
   const queue = !isRadio && active === 'local' && showDock
     ? () => setPanel(panel === 'queue' ? '' : 'queue')
     : undefined;
@@ -359,7 +364,7 @@ function App() {
     <main
       data-skin={skin}
       data-page={page}
-      data-inline={heroVisible && page==='radio' && active==='radio' && !radioSearch}
+      data-inline={inlineRadio}
       className={showDock ? 'app-shell' : 'app-shell without-dock'}
       onDragOver={(e) => {
         e.preventDefault();
@@ -593,6 +598,7 @@ function App() {
 
       {full ? (
         <ImmersivePlayer
+          toggleMute={toggleMute}
           eq={song?.file ? player.equalizer : undefined}
           t={t}
           lyrics={file && file === external?.file ? external.text : art.lyrics || ''}

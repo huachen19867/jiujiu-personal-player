@@ -63,9 +63,19 @@ html .app-shell { padding-top:env(safe-area-inset-top); padding-inline:max(5vw,e
   display:block; height:2px; left:0; bottom:-3px; width:100%; background:var(--hot);
 }
 .nav-stack .primary-nav a > svg:first-child { display:block; width:14px; color:var(--hot) }
-.nav-stack .radio-kind { margin:0; padding-left:22px; border-left:1px solid var(--rule); gap:20px }
-.nav-stack .radio-kind a { padding:2px 0; font-size:14px; font-weight:500; min-width:0; white-space:nowrap; background:none; box-shadow:none }
-html .nav-stack .radio-kind a[aria-current] { color:var(--hot); font-weight:650 }
+.nav-stack .radio-kind {
+  flex:none; margin:0; padding:3px; gap:2px; border-radius:999px;
+  background:var(--tint); border:1px solid var(--rule);
+}
+.nav-stack .radio-kind a {
+  min-width:0; min-height:30px; padding:4px 13px; gap:5px; border-radius:999px;
+  font-size:14px; font-weight:500; white-space:nowrap; color:var(--quiet); background:none; box-shadow:none;
+}
+html .nav-stack .radio-kind a[aria-current] {
+  color:var(--hot); font-weight:650; background:var(--surface);
+  box-shadow:0 1px 4px #17131814,inset 0 0 0 1px var(--rule);
+}
+.nav-stack .radio-kind a:focus-visible { outline-offset:0 }
 .header-actions { gap:4px }
 .header-actions .header-search-button { background:var(--tint); color:var(--quiet); border:0; height:36px; margin-right:7px; border-radius:10px }
 .header-search-button kbd { margin-left:9px; padding:1px 4px; background:none; border:1px solid var(--rule); font:11px/1.4 "Segoe UI",sans-serif }
@@ -101,6 +111,18 @@ html .radio-hero { background:#242530 }
 [data-theme=day] .radio-hero { background:#fff3e9 }
 .radio-hero .hero-eyebrow { color:var(--hot) }
 .scene-tools button { background:#14171e63; border:1px solid #ffffff50 }
+[data-theme=day] [data-skin=classic] .scene-tools button {
+  color:#373341; background:#fffdf5ce; border-color:#ffffffc9;
+  backdrop-filter:var(--blur-sm); box-shadow:0 2px 9px #36283f20,inset 0 0 0 1px #35293912;
+}
+[data-theme=day] [data-skin=classic] .scene-tools button:hover { color:var(--hot); background:#fffdf8 }
+[data-theme=day] [data-skin=classic] .scene-tools button[aria-pressed=true] { color:#842b50; background:#ffe4ed }
+.radio-hero .hero-detail { overflow:visible; gap:8px }
+.radio-hero .hero-detail .track-link {
+  padding:5px 9px; border:1px solid var(--rule); border-radius:999px;
+  background:var(--tint); color:inherit; font-size:12px; min-height:30px;
+}
+.radio-hero .hero-detail .track-link:is(:hover,[aria-pressed=true]) { color:var(--hot); background:var(--accent-soft) }
 
 /* Library */
 .player-layout { gap:24px }
@@ -175,14 +197,27 @@ html .dock .buttons .round:hover,html .radio-controls .play-button:hover { backg
 .station-text strong { font-size:15px }
 .station-text small { color:var(--quiet) }
 .station:not(.selected):hover,.pod-shows button:not([aria-pressed=true]):hover { background:var(--tint) }
-.station.selected { border-radius:12px }
+.station.selected { border-radius:12px; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hot) 32%,transparent) }
+.station-tune:focus-visible { border-radius:inherit; outline-offset:-3px }
+.immersive { --accent:#ffc494 }
+.immersive-volume,.verse-actions,.verse-actions button { display:flex; justify-content:center; align-items:center; gap:8px }
+.immersive-volume { width:min(184px,80%); color:#fff }
+.immersive-volume button { width:36px; height:36px; flex:none; display:grid; place-items:center; border-radius:50% }
+.immersive-volume button:hover,.verse-actions button:hover { background:#ffffff24 }
+.immersive-volume svg { width:19px }
+.verse-actions { flex-wrap:wrap }
+.verse-actions button,.verse .countdown { padding:7px 13px; border:1px solid #ffffff30; border-radius:999px; background:#ffffff12 }
+.verse-actions button { font-size:14px; min-height:38px }
+.verse-actions button:is(:hover,[aria-pressed=true]) { color:var(--accent); border-color:#ffc49470 }
+.verse .countdown { padding:4px 10px; background:#ffc49413; border-color:#ffc49438 }
 .radio-tools { gap:16px }
 .station-filter,.pod-search { border-radius:10px; background:var(--tint); box-shadow:none; border:0 }
 
 /* Podcasts */
 .pod-tools { padding-bottom:12px; border-bottom:1px solid var(--rule) }
 .pod-tools > div button { font-size:17px }
-.pod-topics { gap:10px; margin:14px 0 }
+.pod-topics-row { margin:14px 0 }
+.pod-topics { gap:8px; margin:0 }
 .pod-shows { gap:16px; margin-bottom:20px }
 .pod-shows button { border-radius:10px; padding:7px; min-width:0; flex-basis:190px }
 .pod-shows button[aria-pressed=true] { background:var(--tint) }
@@ -212,7 +247,6 @@ html .pod-feature { box-shadow:none; border-radius:17px }
 @media (max-width:1130px) {
   .site-header { gap:24px; min-height:75px }
   .nav-stack,.primary-nav { gap:21px }
-  .nav-stack .radio-kind { gap:15px; padding-left:16px }
   .nav-stack .radio-kind svg { display:none }
   .header-actions { gap:0 }
   .header-actions .header-search-button { width:36px; margin-right:1px; padding:0; justify-content:center }
@@ -226,7 +260,7 @@ html .pod-feature { box-shadow:none; border-radius:17px }
   .record-logo { width:28px }
   .nav-stack,.primary-nav { gap:15px }
   .nav-stack .primary-nav a { font-size:14px }
-  .nav-stack .radio-kind { padding-left:12px; gap:12px }
+  .nav-stack .radio-kind a { padding-inline:10px }
   .header-actions button:is(.theme-switch,.feedback-entry,.header-search-button) { width:33px }
   .local-hero .hero-actions button,.local-hero .first-actions > button { padding-inline:12px; font-size:13px }
   .local-hero .hero-actions { gap:7px }
@@ -239,8 +273,7 @@ html .pod-feature { box-shadow:none; border-radius:17px }
   .nav-stack { grid-row:2; grid-column:1/-1; gap:19px }
   .nav-stack .primary-nav { gap:23px }
   .nav-stack .primary-nav a { font-size:16px; min-height:33px }
-  .nav-stack .radio-kind { padding-left:17px; gap:16px }
-  .nav-stack .radio-kind a { font-size:14px }
+  .nav-stack .radio-kind { margin-left:auto }
   .radio-tools { gap:12px }
   .radio-toolbar { gap:7px }
   .header-actions .header-search-button { background:none }
@@ -294,7 +327,8 @@ html .pod-feature { box-shadow:none; border-radius:17px }
   .station-text strong { font-size:13px }
   .radio-hero .hero-eyebrow { font-size:12px }
   .dock { width:96vw; border-radius:14px }
-  .pod-topics { gap:0; margin:10px 0 }
+  .pod-topics-row { margin:10px 0 }
+  .pod-topics { gap:4px; margin:0 }
   .pod-shows { gap:7px; margin:8px 0 12px }
   .pod-shows button { flex-basis:76px; padding:6px }
   .pod-tools > div button { font-size:15px }
@@ -306,7 +340,7 @@ html .pod-feature { box-shadow:none; border-radius:17px }
   .header-actions button:is(.theme-switch,.feedback-entry,.header-search-button) { width:30px }
   .nav-stack,.nav-stack .primary-nav { gap:14px }
   .nav-stack .primary-nav a { font-size:14px }
-  .nav-stack .radio-kind { padding-left:12px; gap:12px }
+  .nav-stack .radio-kind a { padding-inline:8px }
   .local-hero .first-actions > button,.local-hero .hero-actions button { padding-inline:10px }
   .views button { padding-inline:4px }
 }

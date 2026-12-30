@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Heart, Mic2, Pause, Play, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Check, Heart, Mic2, Pause, Pencil, Play, Plus, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { formatDuration } from '../lib/format';
 import { episodes, findShows, latestEpisodes, read, save, showUrl, type Episode, type Show } from './catalog';
 import { position, type PodcastPlayer } from './usePodcast';
 import featured from './featured.json';
 import { CoverScene, Jacket, type Design } from '../components/PlayerDesign';
 import { fallback } from '../hooks/useArtwork';
+import { TopicEditor, type PodcastGroup } from './TopicEditor';
 
 import './paper.css';
 
@@ -18,7 +19,30 @@ function byline(ep: Episode, showId: number) {
 }
 
 const byId = new Map(featured.map((s) => [s.id, s]));
-const topics = ['全部', '科技', '商业', '科学', '人文', '成长'];
+const defaultTopicNames = ['科技', '商业', '科学', '人文', '成长'];
+const defaultGroups: PodcastGroup[] = defaultTopicNames.map((name, i) => ({
+  id: 'topic-' + i,
+  name,
+  ids: featured.filter((s) => s.topic === name).map((s) => s.id),
+}));
+
+function loadGroups(): PodcastGroup[] {
+  const stored = read<PodcastGroup[] | null>('groups', null);
+  if (!Array.isArray(stored)) return defaultGroups;
+  const cleaned = stored.filter(
+    (g) =>
+      g &&
+      typeof g.id === 'string' &&
+      typeof g.name === 'string' &&
+      g.name.trim() &&
+      Array.isArray(g.ids),
+  ).map((g) => ({
+    id: g.id,
+    name: g.name.trim().slice(0, 12),
+    ids: g.ids.filter((id): id is number => Number.isSafeInteger(id)),
+  }));
+  return cleaned;
+}
 
 function displayName(show: Show) {
   return byId.get(show.id)?.short ?? show.name;
@@ -35,9 +59,12 @@ function Cover({ show }: { show: Show }) {
 
 export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Design['radio'] }) {
   const [following, setFollowing] = useState(() => read<Show[]>('following', []));
+  const [groups, setGroups] = useState<PodcastGroup[]>(loadGroups);
+  const [editingTopics, setEditingTopics] = useState<'list' | 'new' | PodcastGroup | null>(null);
   const [show, setShow] = useState<Show>(() => read('selected', following[0] ?? featured[0]));
   const [shelf, setShelf] = useState<'discover' | 'subscriptions'>('discover');
-  const [topic, setTopic] = useState('全部');
+  const [topic, setTopic] = useState('all');
+  const topicsBar = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Show[]>([]);
   const [searchStatus, setSearchStatus] = useState('');
@@ -66,10 +93,57 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
   const [seen, setSeen] = useState(() => read<Record<number, number>>('seen', {}));
   const subscribed = following.some((s) => s.id === show.id);
   const term = query.trim();
-  const picks = topic === '全部' ? featured : featured.filter((s) => s.topic === topic);
+  const catalogShows = useMemo(() => {
+    const map = new Map<number, Show>();
+    for (const item of featured) map.set(item.id, item);
+    for (const item of following) if (!map.has(item.id)) map.set(item.id, item);
+    return map;
+  }, [following]);
+  const allShows = useMemo(() => Array.from(catalogShows.values()), [catalogShows]);
+  const activeGroup = groups.find((g) => g.id === topic);
+  const picks = useMemo(() => {
+    if (!activeGroup) return featured;
+    return activeGroup.ids.map((id) => catalogShows.get(id)).filter((s): s is Show => !!s);
+  }, [activeGroup, catalogShows]);
   const displayed = term ? results : shelf === 'subscriptions' ? following : picks;
   const pick = byId.get(show.id);
   const hasUpdate = (s: Show) => updates[s.id] && seen[s.id] !== updates[s.id];
+
+  useEffect(() => {
+    if (topic !== 'all' && !groups.some((g) => g.id === topic)) setTopic('all');
+  }, [groups, topic]);
+
+  useEffect(() => {
+    const bar = topicsBar.current;
+    const active = bar?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!bar || !active) return;
+    if (active.offsetLeft < bar.scrollLeft || active.offsetLeft + active.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      active.scrollIntoView?.({
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      });
+    }
+  }, [topic, groups]);
+
+  function updateGroups(next: PodcastGroup[], selectId?: string) {
+    setGroups(next);
+    save('groups', next);
+    if (selectId) {
+      setTopic(selectId);
+      const target = next.find((g) => g.id === selectId);
+      const first = target?.ids.map((id) => catalogShows.get(id)).find((s): s is Show => !!s);
+      if (first && !target?.ids.includes(show.id)) choose(first, true);
+    } else if (topic !== 'all' && !next.some((g) => g.id === topic)) {
+      setTopic('all');
+    }
+  }
+
+  function resetGroups() {
+    setGroups(defaultGroups);
+    save('groups', null);
+    setTopic('all');
+  }
 
   useEffect(() => {
     const abort = new AbortController();
@@ -124,9 +198,9 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
     return () => { window.clearTimeout(timer); abort.abort(); };
   }, [term, following]);
 
-  function choose(next: Show) {
+  function choose(next: Show, keepTopic = false) {
     if (next.id !== show.id) setList([]);
-    if (term || shelf !== 'discover') setTopic('全部');
+    if (!keepTopic && (term || shelf !== 'discover')) setTopic('all');
     setShow(next);
     save('selected', next);
   }
@@ -158,14 +232,76 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
         </label>
       </div>
       {!term && shelf === 'discover' && (
-        <div className="pod-topics" role="group" aria-label="播客主题">
-          {topics.map((name) => (
-            <button key={name} aria-pressed={topic === name} onClick={() => {
-              setTopic(name);
-              if (name !== '全部' && pick?.topic !== name) choose(featured.find((s) => s.topic === name)!);
-            }}>{name}</button>
-          ))}
+        <div className="pod-topics-row">
+          <div ref={topicsBar} className="pod-topics" role="group" aria-label="播客主题">
+            <button type="button" aria-pressed={topic === 'all'} onClick={() => setTopic('all')}>
+              全部
+            </button>
+            {groups.map((g) => {
+              const selected = topic === g.id;
+              return (
+                <div key={g.id} className="pod-topic-chip">
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    title="点击筛选，右键编辑分类"
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setEditingTopics(g);
+                    }}
+                    onClick={() => {
+                      setTopic(g.id);
+                      const members = g.ids.map((id) => catalogShows.get(id)).filter((s): s is Show => !!s);
+                      if (members.length && !members.some((s) => s.id === show.id)) choose(members[0], true);
+                    }}
+                  >
+                    {g.name}
+                  </button>
+                  {selected && (
+                    <button
+                      type="button"
+                      className="pod-topic-edit"
+                      aria-label={'编辑分类 ' + g.name}
+                      title={'编辑分类 ' + g.name}
+                      onClick={() => setEditingTopics(g)}
+                    >
+                      <Pencil size={13} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              className="pod-topic-add"
+              aria-label="新建播客分类"
+              title="新建分类"
+              onClick={() => setEditingTopics('new')}
+            >
+              <Plus size={15} />
+            </button>
+          </div>
+          <button
+            type="button"
+            className="pod-topics-manage"
+            aria-label="管理播客分类"
+            title="管理播客分类"
+            onClick={() => setEditingTopics('list')}
+          >
+            <SlidersHorizontal size={15} />
+            分类
+          </button>
         </div>
+      )}
+      {editingTopics && (
+        <TopicEditor
+          groups={groups}
+          shows={allShows}
+          initial={editingTopics}
+          save={updateGroups}
+          reset={resetGroups}
+          close={() => setEditingTopics(null)}
+        />
       )}
       {displayed.length ? <div className="pod-shows" key={term || shelf + topic} aria-label="播客节目">
         {displayed.map((s) => <button key={s.id} aria-pressed={s.id === show.id}
@@ -174,7 +310,7 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
           <span><strong>{displayName(s)}</strong><small>{s.author}</small></span>
           {hasUpdate(s) ? <span className="pod-dot" aria-label="有更新" /> : null}
         </button>)}
-      </div> : <p className="pod-note" role="status">{term ? searchStatus : '还没有订阅。去「发现节目」选一档喜欢的播客吧。'}</p>}
+      </div> : <p className="pod-note" role="status">{term ? searchStatus : shelf === 'subscriptions' ? '还没有订阅。去「发现节目」选一档喜欢的播客吧。' : '当前分类暂无节目，点「分类」可编辑添加。'}</p>}
       <div className={skin === 'classic' ? 'pod-feature pod-landscape' : 'pod-feature'}>
         {skin==='record' ? <Jacket image={show.image} caption={displayName(show)} script="On Air"/> : skin !== 'classic' && <Cover key={show.id} show={show}/>}
         <div>

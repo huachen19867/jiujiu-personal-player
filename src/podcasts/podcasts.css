@@ -22,9 +22,35 @@
 .pod-search:focus-within { border-color:var(--accent); outline:none }
 .pod-search input { width:100%; min-width:0; height:40px; font-size:14px; border:0; background:none; outline:none }
 .pod-search input::-webkit-search-cancel-button { display:none }
-.pod-topics { display:flex; gap:8px; margin:12px 0 4px; flex-wrap:wrap }
-.pod-topics button { padding:6px 16px; border-radius:18px; font-size:14px; color:var(--text-secondary) }
-.pod-topics button:hover,.pod-topics button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); font-weight:600 }
+.pod-topics-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0 4px }
+.pod-topics { display:flex; align-items:center; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; flex:1 }
+.pod-topics::-webkit-scrollbar { display:none }
+.pod-topics > button, .pod-topic-chip > button:first-child { padding:6px 15px; border-radius:18px; font-size:14px; color:var(--text-secondary); white-space:nowrap; flex:none }
+.pod-topics > button:hover, .pod-topics > button[aria-pressed=true],
+.pod-topic-chip > button:first-child:hover, .pod-topic-chip > button:first-child[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); font-weight:600 }
+.pod-topic-chip { display:inline-flex; align-items:center; flex:none; border-radius:18px }
+.pod-topic-chip:has([aria-pressed=true]) { background:var(--accent-soft) }
+.pod-topic-chip:has([aria-pressed=true]) > button:first-child { background:none; padding-right:6px }
+.pod-topic-edit { display:grid; place-items:center; width:26px; height:26px; margin-right:5px; border-radius:50%; color:var(--accent); opacity:.82 }
+.pod-topic-edit:hover { opacity:1; background:color-mix(in srgb, var(--accent) 16%, transparent) }
+.pod-topic-add { display:grid; place-items:center; width:32px; height:32px; padding:0 !important; border-radius:50%; color:var(--text-secondary) }
+.pod-topic-add:hover { background:var(--accent-soft); color:var(--accent) }
+.pod-topics-manage { display:inline-flex; align-items:center; gap:5px; flex:none; padding:6px 11px; border-radius:14px; font-size:13px; color:var(--text-secondary); white-space:nowrap }
+.pod-topics-manage:hover { background:var(--accent-soft); color:var(--accent) }
+.pod-group-item { display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--rule) }
+.pod-group-item .group-row { border-bottom:0; flex:1; min-width:0 }
+.pod-group-order { display:flex; gap:2px; flex:none }
+.pod-group-order button { display:grid; place-items:center; width:28px; height:28px; border-radius:7px; color:var(--quiet) }
+.pod-group-order button:enabled:hover { color:var(--hot); background:var(--accent-soft) }
+.pod-group-order button:disabled { opacity:.28; cursor:default }
+.pod-member-search { margin-top:12px }
+.pod-member-thumb { width:34px; height:34px; border-radius:8px; overflow:hidden; flex:none; display:grid; place-items:center; background:var(--tint); color:var(--hot); font-weight:600; font-size:13px }
+.pod-member-thumb img { width:100%; height:100%; object-fit:cover }
+.pod-member-copy { min-width:0; flex:1 }
+.pod-member-copy strong, .pod-member-copy small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.pod-list-footer { margin-top:6px }
+.pod-reset-btn { margin-right:auto; color:var(--quiet) !important; padding-left:0 !important }
+.pod-reset-btn:hover { color:var(--hot) !important }
 .pod-shows {
   gap:12px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--border) transparent;
   margin:12px 0 16px; padding:2px 0 8px;
@@ -98,8 +124,10 @@
   }
   .pod-feature > div { width:58% }
   .pod-feature p { font-size:12px; margin:-7px 0 13px; line-height:1.55 }
-  .pod-topics { justify-content:space-between; gap:0 }
-  .pod-topics button { padding:6px clamp(7px,2vw,13px); font-size:13px }
+  .pod-topics-row { gap:4px; margin:10px 0 2px }
+  .pod-topics { gap:4px }
+  .pod-topics > button, .pod-topic-chip > button:first-child { padding:6px clamp(9px,2.4vw,13px); font-size:13px }
+  .pod-topics-manage { padding:5px 8px; font-size:12px }
   .pod-feature div > div { gap:12px; flex-wrap:wrap }
   .pod-feature button { padding:8px 12px }
   .pod-feature h1 { font-size:21px; margin:8px 0 15px }

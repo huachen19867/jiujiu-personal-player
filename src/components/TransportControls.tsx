@@ -100,6 +100,31 @@ export function Speed({ pod }: { pod: PodcastPlayer }) {
     </select>
   );
 }
+export function VolumeControl({ t, toggleMute, immersive = false }: {
+  t: Transport;
+  toggleMute: () => void;
+  immersive?: boolean;
+}) {
+  const action = t.volume ? '静音' : '取消静音';
+  return (
+    <div className={immersive ? 'immersive-volume' : 'dock-volume'}>
+      <button onClick={toggleMute} aria-label={(immersive ? '沉浸页' : '播放栏') + action} title={action + ' (M)'}>
+        {t.volume ? <Volume2 /> : <VolumeX />}
+      </button>
+      <input
+        type="range"
+        aria-label={immersive ? '沉浸页音量' : '音量'}
+        min="0"
+        max="1"
+        step=".01"
+        value={t.volume}
+        onChange={(event) => t.setVolume(+event.target.value)}
+        style={{ backgroundSize: t.volume * 100 + '% 4px' }}
+      />
+    </div>
+  );
+}
+
 export function TransportControls({
   toggleMute,
   t,
@@ -153,27 +178,13 @@ export function TransportControls({
           <Timer />
           {label === '睡眠定时' ? '' : label}
         </button>
-        <div className="dock-volume">
-          <button onClick={toggleMute} aria-label={t.volume ? '播放栏静音' : '播放栏取消静音'} title={t.volume ? '静音 (M)' : '取消静音 (M)'}>
-            {t.volume ? <Volume2 /> : <VolumeX />}
-          </button>
-          <input
-            type="range"
-            aria-label="音量"
-            min="0"
-            max="1"
-            step=".01"
-            value={t.volume}
-            onChange={(e) => t.setVolume(+e.target.value)}
-            style={{ backgroundSize: t.volume * 100 + '% 4px' }}
-          />
-        </div>
+        <VolumeControl t={t} toggleMute={toggleMute} />
         {queue && (
           <button onClick={queue} title="播放队列 (Q)" aria-label="播放队列">
             <ListMusic />
           </button>
         )}
-        <button className="expand" onClick={expand} title="展开 (L)">
+        <button className="expand" onClick={expand} title="展开 (L)" aria-label="展开播放页">
           <Expand />
         </button>
       </div>

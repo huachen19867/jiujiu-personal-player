@@ -1,12 +1,12 @@
 import { presets, type useEqualizer } from '../hooks/useEqualizer';
 import { useEffect, useState, useRef, useMemo } from 'react';
-import { ChevronDown, ListMusic } from 'lucide-react';
-import { Art, Buttons, Seek, Speed } from './TransportControls';
+import { ChevronDown, Heart, ListMusic } from 'lucide-react';
+import { Art, Buttons, Seek, Speed, VolumeControl } from './TransportControls';
 import type { Transport } from '../hooks/useTransport';
 import { parseLrc } from '../lib/lrcParser';
 import type { PodcastPlayer } from '../podcasts/usePodcast';
 import type { RadioPlayer } from '../radio/types';
-import { SongStar } from './RadioView';
+import { countdownLabel, MarkMoment, SongStar } from './RadioView';
 import { formatDuration } from '../lib/format';
 function Lyrics({ text, t, importFile }: { text: string; t: Transport; importFile: (file: File) => void }) {
   const lines = useMemo(() => parseLrc(text), [text]);
@@ -57,6 +57,7 @@ function Lyrics({ text, t, importFile }: { text: string; t: Transport; importFil
 }
 export function ImmersivePlayer({
   t,
+  toggleMute,
   lyrics,
   importFile,
   close,
@@ -68,6 +69,7 @@ export function ImmersivePlayer({
 }: {
   eq?: ReturnType<typeof useEqualizer>;
   t: Transport;
+  toggleMute: () => void;
   lyrics: string;
   importFile: (file: File) => void;
   close: () => void;
@@ -77,6 +79,7 @@ export function ImmersivePlayer({
   format: string;
 }) {
   const [vinyl, setVinyl] = useState(true);
+  const liked = radio.likes.includes(radio.current.id);
   const start = useRef<React.Touch | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -155,10 +158,9 @@ export function ImmersivePlayer({
             </div>
           </div>
           <h2>{t.title}</h2>
-          <small>
-            {t.detail} {t.source === 'local' && format}
-          </small>
+          {!t.station && <small>{t.detail} {t.source === 'local' && format}</small>}
           <Buttons t={t} />
+          <VolumeControl t={t} toggleMute={toggleMute} immersive />
           {!t.station && (
             <div className="timeline">
               <Seek t={t} />
@@ -182,14 +184,19 @@ export function ImmersivePlayer({
         </div>
         {t.station ? (
           <div className="verse">
-            <small>
-              {radio.current.genre} · {radio.status}
-            </small>
-            <h2>{radio.title || radio.current.name}</h2>
-            {radio.title && radio.recent[0] && <SongStar radio={radio} entry={radio.recent[0]} />}
-            <button className="chip" onClick={() => radio.toggleLike()}>
-              {radio.likes.includes(radio.current.id) ? '取消喜欢电台' : '喜欢电台'}
-            </button>
+            <small>{radio.current.genre}{radio.title && ' · ' + radio.status}</small>
+            <h2>{radio.title || radio.status}</h2>
+            {radio.remainingSeconds !== null && (
+              <span className="countdown">{countdownLabel(radio.remainingSeconds)}</span>
+            )}
+            <div className="verse-actions">
+              {radio.title && radio.recent[0] && <SongStar radio={radio} entry={radio.recent[0]} labeled />}
+              {!radio.title && radio.status === '直播中' && <MarkMoment key={radio.current.id} radio={radio} />}
+              <button aria-pressed={liked} onClick={() => radio.toggleLike()}>
+                <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
+                {liked ? '取消喜欢电台' : '喜欢电台'}
+              </button>
+            </div>
           </div>
         ) : t.source === 'podcasts' ? (
           <div className="verse">

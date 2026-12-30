@@ -27,6 +27,11 @@
 .removed-stations{margin-top:16px}
 .removed-stations summary{cursor:pointer;font-size:14px;color:var(--quiet);padding:6px 0}
 .removed-stations .group-row small{color:var(--hot)}
+.app-shell[data-skin=classic] .radio-hero .track-link{background:color-mix(in srgb,var(--paper) 74%,transparent)}
+@media(min-width:671px){
+ [data-skin=classic] .radio-hero .hero-detail{max-width:min(37vw,510px)}
+}
+.app-shell:not([data-skin=classic]) .radio-kind a[aria-current]{background:color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:inset 0 0 0 1px var(--rule)}
 @media(max-width:890px){
  .site-header .design-entry{font-size:14px}
  .site-header .site-title{gap:6px}
@@ -35,12 +40,10 @@
  .app-shell .nav-stack {gap:20px}
  .app-shell .primary-nav{gap:24px}
  .app-shell .nav-stack .primary-nav a,.site-header .design-entry{font-size:15px}
- .app-shell .nav-stack .radio-kind{gap:19px;padding-left:20px}
 }
 @media(max-width:375px){
  .site-title small{display:none}
- .app-shell .nav-stack,.app-shell .nav-stack .primary-nav,.app-shell .nav-stack .radio-kind{gap:13px}
- .app-shell .nav-stack .radio-kind{padding-left:13px}
+ .app-shell .nav-stack,.app-shell .nav-stack .primary-nav{gap:13px}
  .app-shell .nav-stack .primary-nav a,.site-header .design-entry{font-size:14px}
 }
 /* Appearance preferences */
@@ -144,7 +147,9 @@
 .app-shell[data-skin=cinema] .pod-shows small{display:none}
 .hana-presets button:hover,.hana-presets button[aria-current],.app-shell[data-skin=cinema] .pod-shows button[aria-pressed=true]{opacity:1;color:var(--hot)}
 .hana-presets [aria-current]>span:first-child,.app-shell[data-skin=cinema] .pod-shows [aria-pressed=true] .pod-art{outline:1px solid var(--hot);outline-offset:3px}
-[data-inline=true] .dock{display:none}
+.dock{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .22s ease,visibility .22s}
+[data-inline=true] .dock{transform:translateY(calc(100% + 28px));opacity:0;pointer-events:none;visibility:hidden}
+html .app-shell[data-page=radio]:not(.without-dock){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 /* A — cinema */
 html .app-shell[data-skin=cinema] {
   --bar:#181622ef;--glass-strong:#201d29f5;--glass-2:#ffffff10;--glass-1:#ffffff0a;
@@ -178,6 +183,8 @@ html .app-shell[data-skin=cinema] {
 html [data-skin=cinema] .radio-hero h1{font-size:clamp(17px,1.5vw,24px);display:inline-block;max-width:100%;vertical-align:middle;color:var(--ink);margin:0 15px 0 0;letter-spacing:.01em}
 html [data-skin=cinema] .radio-hero .hero-detail{display:inline-flex;max-width:100%;vertical-align:middle}
 html [data-skin=cinema] :is(.hero-detail,.volume-control){color:#fff9edda}
+[data-skin=cinema] .radio-hero .hero-detail .track-link{background:#171420a3;backdrop-filter:var(--blur-sm)}
+[data-skin=cinema] .radio-hero .hero-detail .track-link:is(:hover,[aria-pressed=true]){border-color:#ffda9c80;background:#261c20d4}
 [data-skin=cinema] .radio-controls{color:#fff9ed;gap:20px}
 .app-shell[data-skin=cinema] .radio-controls .play-button{width:58px;height:58px;background:#fff8ed;color:#17151d;outline:1px solid #fff9;outline-offset:4px;box-shadow:0 0 25px #ffe9bc22}
 [data-skin=cinema] .radio-controls .play-button svg{fill:currentColor}
@@ -197,7 +204,7 @@ html [data-skin=cinema] :is(.hero-detail,.volume-control){color:#fff9edda}
 [data-skin=cinema] .pod-feature:before,[data-skin=cinema] .pod-feature:after{display:none}
 [data-skin=cinema] .pod-feature button:not([aria-pressed=true]){color:var(--accent-ink)}
 [data-skin=cinema] .podcasts .pod-search{background:#211e2f99}
-.radio-page:has(.station-filter) .hero{display:none}
+.app-shell .radio-page:has(.station-filter) .hero{display:none}
 [data-skin=cinema] .radio-page:has(.station-filter) .radio-library{background:var(--paper);padding:0 16px 20px;border-radius:15px}
 [data-skin=cinema] .radio-page:has(.station-filter) .radio-toolbar{margin-top:14px}
 [data-skin=cinema] .radio-page:has(.station-filter) .station-filter{background:#ffffff12}
@@ -271,14 +278,19 @@ html [data-skin=cinema] :is(.hero-detail,.volume-control){color:#fff9edda}
  .edition-line{font-size:10px}
  .app-shell[data-skin=record] .hero h1{font-size:clamp(23px,6.6vw,33px);margin:5px 0}
  .app-shell[data-skin=record] .hero .hero-eyebrow{min-height:0}
- .app-shell[data-skin=record] .radio-hero .scene-tools{top:auto;bottom:104px;right:0}
+ .app-shell[data-skin=record] .radio-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px}
+ [data-skin=record] .radio-hero .hero-content{display:contents}
+ [data-skin=record] .radio-hero :is(.hana-edition,.hero-detail,.radio-controls){grid-column:1/-1}
+ [data-skin=record] .radio-hero .hana-edition{justify-self:center;margin-bottom:14px}
+ [data-skin=record] .radio-hero .scene-tools{position:static;grid-column:2;grid-row:2/4}
  .app-shell[data-skin=record] .first-actions{margin-top:16px}
  .app-shell[data-skin=record] .pod-feature{flex-direction:column;padding:20px 0;gap:14px}
 }
 @media(prefers-reduced-motion:reduce){.hana-opening{display:none}}
 
 /* Station library */
-.radio-toolbar .radio-tabs{min-width:0;max-width:100%;overflow:auto;scrollbar-width:thin}
+.radio-toolbar .radio-tabs{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.radio-toolbar .radio-tabs::-webkit-scrollbar{display:none}
 .radio-toolbar .radio-tabs button{flex:none}
 .group-tab,.group-name-field{display:flex;align-items:center}
 .group-tab{flex:none}
@@ -301,6 +313,7 @@ html [data-skin=cinema] :is(.hero-detail,.volume-control){color:#fff9edda}
 @media(max-width:355px){
  .radio-toolbar .radio-tabs button{font-size:12px;gap:3px}
 }
+.radio-toolbar .radio-tabs button:focus-visible{outline-offset:-3px;border-radius:7px}
 .radio-tools .edit-groups,.group-row,.group-add,.edit-actions,.edit-actions button,.web-options,.directory button,.web-result{display:flex;align-items:center;gap:7px}
 .radio-tools .edit-groups{white-space:nowrap;min-height:38px}
 .radio-tools .edit-groups:hover{color:var(--hot)}
@@ -338,7 +351,7 @@ html [data-skin=cinema] :is(.hero-detail,.volume-control){color:#fff9edda}
 @media(max-width:670px){
  .radio-tools{flex-wrap:wrap}
  .radio-toolbar .radio-tabs button svg{display:block;width:14px}
- .radio-toolbar .radio-tabs{gap:clamp(10px,calc(10vw - 29px),16px);justify-content:flex-start;scrollbar-width:none}
+ .radio-toolbar .radio-tabs{gap:clamp(10px,calc(10vw - 29px),16px);justify-content:flex-start}
  .radio-toolbar .radio-tools{gap:6px;font-size:12px}
  .directory .station-filter{gap:7px;padding-inline:10px}
  .directory .station-filter input{font-size:14px}

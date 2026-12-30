@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from './App';
+import { watchSong } from './radio/metadata';
 
 vi.mock('./radio/metadata', () => ({ watchSong: vi.fn() }));
 
@@ -117,11 +118,12 @@ it('keeps local music playing across navigation and cancels a connecting station
   render(<App />);
   const [local] = players;
   await user.upload(screen.getByLabelText('导入本地文件'), new File(['test'], '春.mp3', { type: 'audio/mpeg' }));
-  await user.click(screen.getByRole('button', { name: '播放' }));
+  await user.click(screen.getByLabelText('播放', { selector: 'button' }));
   local.pause.mockClear();
   const nav = within(screen.getByRole('navigation', { name: '主导航' }));
   await user.click(nav.getByRole('link', { name: '花音' }));
-  const tune = await screen.findByRole('button', { name: '播放电台' });
+  const controls = within(await screen.findByLabelText('电台播放控制'));
+  const tune = controls.getByRole('button', { name: '播放电台' });
   expect(players).toHaveLength(1);
   expect(local.pause).not.toHaveBeenCalled();
   expect(screen.getByLabelText('正在收听')).toHaveTextContent('春');
@@ -131,7 +133,7 @@ it('keeps local music playing across navigation and cancels a connecting station
   const lateStart = radio.onplaying;
   expect(local.pause).toHaveBeenCalledBefore(radio.play);
   await user.click(nav.getByRole('link', { name: '本地' }));
-  const resume = await screen.findByRole('button', { name: '播放' });
+  const resume = await screen.findByLabelText('播放', { selector: 'button' });
   expect(radio.pause).not.toHaveBeenCalled();
   expect(screen.getByLabelText('正在连接电台')).toHaveTextContent('连接中');
   local.play.mockClear();
@@ -165,11 +167,11 @@ it('keeps a live station in the dock on the local page and closes it when leavin
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole('link', { name: '花音' }));
-  await user.click(await screen.findByRole('button', { name: /^收听 Fluid / }));
+  await user.click(await screen.findByLabelText(/^收听 Fluid /));
   await screen.findByRole('heading', { name: 'Fluid' });
   const radio = players[1];
   act(() => radio.onplaying?.());
-  await user.click(screen.getByRole('button', { name: '记下此刻' }));
+  await user.click(screen.getByText('记下此刻', { selector: 'button' }));
   expect(JSON.parse(localStorage.getItem('hanane.songs')!)[0]).toMatchObject({ id: 'lofi', timeOnly: true });
   await user.click(screen.getByRole('link', { name: '本地' }));
   expect(await screen.findByLabelText('正在收听')).toHaveTextContent('Fluid');
@@ -195,6 +197,71 @@ it('starts in day mode and remembers an explicit night preference', async () => 
   expect(screen.getByRole('button', { name: '切换到日间模式' })).toBeInTheDocument();
 });
 
+it.each(['classic', 'cinema', 'record'])('hands off between the %s radio hero and dock at 35%% visibility', (skin) => {
+  history.replaceState(null, '', '/#radio');
+  localStorage.setItem('jiujiu.design', JSON.stringify({ radio: skin }));
+  let report: (ratio: number) => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: (entries: { intersectionRatio: number }[]) => void, options: IntersectionObserverInit) {
+      expect(options.threshold).toBe(0.35);
+      report = (intersectionRatio) => callback([{ intersectionRatio }]);
+    }
+    observe(target: Element) { expect(target).toHaveClass('radio-hero'); }
+    disconnect = disconnect;
+  });
+  const { unmount } = render(<App />);
+  const shell = screen.getByRole('main');
+  expect(shell).toHaveAttribute('data-skin', skin);
+  expect(shell).toHaveAttribute('data-inline', 'true');
+  act(() => report(0.34));
+  expect(shell).toHaveAttribute('data-inline', 'false');
+  act(() => report(0.35));
+  expect(shell).toHaveAttribute('data-inline', 'true');
+  unmount();
+  expect(disconnect).toHaveBeenCalled();
+});
+
+it('labels the hero track bookmark without adding text to the dock', async () => {
+  const user = userEvent.setup();
+  history.replaceState(null, '', '/#radio');
+  render(<App />);
+  await user.click(screen.getByLabelText('播放电台'));
+  act(() => players.at(-1)!.onplaying!());
+  act(() => vi.mocked(watchSong).mock.calls.at(-1)![1]('冬日来信'));
+  const star = screen.getByText('存曲目');
+  expect(star).toHaveAccessibleName('收藏曲目');
+  expect(star).toHaveAttribute('aria-pressed', 'false');
+  await user.click(star);
+  expect(star).toHaveTextContent('已存曲目');
+  expect(star).toHaveAccessibleName('取消收藏曲目');
+  expect(star).toHaveAttribute('aria-pressed', 'true');
+  expect(within(screen.getByLabelText('正在收听')).getByLabelText('取消收藏曲目')).toHaveTextContent(/^$/);
+});
+
+it('shares immersive volume and offers a timed live bookmark without metadata', async () => {
+  const user = userEvent.setup();
+  history.replaceState(null, '', '/#radio');
+  localStorage.setItem('hanane.mode', JSON.stringify('rotate'));
+  localStorage.setItem('hanane.rotationSeconds', '90');
+  render(<App />);
+  await user.click(screen.getByLabelText('播放电台'));
+  act(() => players.at(-1)!.onplaying!());
+  await user.click(screen.getByLabelText('展开电台播放页'));
+  const dialog = within(screen.getByRole('dialog', { name: '沉浸播放页' }));
+  expect(dialog.getByText('1:30 后切换')).toBeInTheDocument();
+  await user.click(dialog.getByText('记下此刻'));
+  expect(dialog.getByText('已记到电台收藏')).toBeDisabled();
+  const slider = dialog.getByRole('slider', { name: '沉浸页音量' });
+  fireEvent.change(slider, { target: { value: '0.72' } });
+  await user.click(dialog.getByLabelText('沉浸页静音'));
+  expect(slider).toHaveValue('0');
+  await user.click(dialog.getByLabelText('沉浸页取消静音'));
+  expect(slider).toHaveValue('0.72');
+  await user.click(dialog.getByLabelText('收起播放页'));
+  expect(screen.getByLabelText('电台音量')).toHaveValue('0.72');
+});
+
 it('searches the radio page and restores its volume across the dock and keyboard', async () => {
   const user = userEvent.setup();
   history.replaceState(null, '', '/#radio');
@@ -217,9 +284,9 @@ it('persists day mode and keeps starred radio titles on the radio music page onl
   localStorage.setItem('jiujiu.appearance', 'night');
   localStorage.setItem('hanane.recent', JSON.stringify([{ id: 'lofi', title: '冬日来信 · 测试音频', at: 1234 }]));
   const { unmount } = render(<App />);
-  await user.click(screen.getByRole('button', { name: '切换到日间模式' }));
+  await user.click(screen.getByLabelText('切换到日间模式'));
   expect(document.documentElement.dataset.theme).toBe('day');
-  await user.click(screen.getByRole('button', { name: '最近收听' }));
+  await user.click(within(screen.getByLabelText('电台分区')).getByRole('button', { name: '最近收听' }));
   await user.click(screen.getByRole('button', { name: '收藏曲目' }));
   unmount();
   history.replaceState(null, '', '/#local');
@@ -314,6 +381,48 @@ it('filters featured podcasts without auto-subscribing or starting playback', as
   expect(screen.getByRole('heading', { name: '生活漫游指南' })).toBeInTheDocument();
   expect(localStorage.getItem('hanane.podcasts.following')).toBeNull();
   expect(players).toHaveLength(1);
+});
+
+it('creates, renames, reorders, deletes and resets custom podcast topics', async () => {
+  mockPodcasts();
+  const user = userEvent.setup();
+  history.replaceState(null, '', '/#radio/podcasts');
+  render(<App />);
+  const topics = within(screen.getByRole('group', { name: '播客主题' }));
+
+  // Create a custom topic via "+" button
+  await user.click(topics.getByRole('button', { name: '新建播客分类' }));
+  const modal = screen.getByRole('dialog', { name: '新建分类' });
+  await user.type(within(modal).getByLabelText('分类名称'), '通勤精选');
+  await user.click(within(modal).getByRole('button', { name: /乱翻书/ }));
+  await user.click(within(modal).getByRole('button', { name: /硅谷101/ }));
+  await user.click(within(modal).getByRole('button', { name: '保存' }));
+
+  expect(topics.getByRole('button', { name: '通勤精选' })).toHaveAttribute('aria-pressed', 'true');
+  const shelf = within(screen.getByLabelText('播客节目'));
+  expect(shelf.getAllByRole('button')).toHaveLength(2);
+  expect(localStorage.getItem('hanane.podcasts.groups')).toContain('通勤精选');
+
+  // Rename directly via the inline pencil button next to the selected topic
+  await user.click(topics.getByRole('button', { name: '编辑分类 通勤精选' }));
+  const editModal = screen.getByRole('dialog', { name: '编辑分类' });
+  const nameInput = within(editModal).getByLabelText('分类名称');
+  await user.clear(nameInput);
+  await user.type(nameInput, '晚间漫谈');
+  await user.click(within(editModal).getByRole('button', { name: '保存' }));
+  expect(topics.getByRole('button', { name: '晚间漫谈' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Reorder and reset via the manage modal
+  await user.click(screen.getByRole('button', { name: '管理播客分类' }));
+  const listModal = screen.getByRole('dialog', { name: '管理播客分类' });
+  await user.click(within(listModal).getByRole('button', { name: '上移 晚间漫谈' }));
+  const stored = JSON.parse(localStorage.getItem('hanane.podcasts.groups') || '[]');
+  expect(stored[stored.length - 2].name).toBe('晚间漫谈');
+
+  await user.click(within(listModal).getByRole('button', { name: '恢复默认' }));
+  await user.click(screen.getByRole('button', { name: '确认恢复' }));
+  expect(topics.queryByRole('button', { name: '晚间漫谈' })).not.toBeInTheDocument();
+  expect(topics.getByRole('button', { name: '科技' })).toBeInTheDocument();
 });
 
 it('filters and reverses the current show without starting audio or fetching again', async () => {
