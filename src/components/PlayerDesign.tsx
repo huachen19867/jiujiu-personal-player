@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { asset, enhanced } from '../lib/publicAsset';
-import { Check, Sunrise } from 'lucide-react';
+import { Check, Sunrise, House, Palette } from 'lucide-react';
 import { stationImage } from './AmbientBackground';
 import type { Station } from '../radio/types';
 
@@ -32,33 +32,50 @@ export function useDesign() {
   return {design, change};
 }
 
-export function DesignOptions({design, change}: ReturnType<typeof useDesign>) {
+const skins = [
+  ['classic', '经典', '默认'],
+  ['cinema', '雪夜放映室', ''],
+  ['record', '唱片手帖', ''],
+] as const;
+
+export function DesignOptions({ design, change, area }: ReturnType<typeof useDesign> & { area: Design['first'] }) {
+  const [target, setTarget] = useState(area);
+  const title = target === 'local' ? '本地' : '花音';
   return <div className="design-options">
-    <h3>启动首页</h3>
-    <div className="order-options">
-      {(['local','radio'] as const).map(first =>
-        <button key={first} aria-pressed={design.first===first} onClick={()=>change({first})}>
-          {first==='local'?'本地优先':'花音优先'}
-        </button>)}
-    </div>
-    <h3>皮肤</h3>
-    <div className="skin-previews">
-      <div><i className="mini-classic" />经典 · 默认</div>
-      <div><i className="mini-cinema" />雪夜放映室</div>
-      <div><i className="mini-record" />唱片手帖</div>
-    </div>
-    {(['local','radio'] as const).map(area=>{
-      const title=area==='local'?'本地':'花音';
-      return <div className="skin-options" key={area} role="group" aria-label={title+'皮肤'}>
-        <strong>{title}</strong>
-        {(['classic','cinema','record'] as const).map(skin=>
-          <button key={skin} aria-pressed={design[area]===skin} onClick={()=>change({[area]:skin})}>
-            {skin==='classic'?'经典':skin==='cinema'?'A 放映室':'B 唱片'}{design[area]===skin && <Check size={15}/>}
+    <section className="appearance-line">
+      <h3><House size={18} />启动首页</h3>
+      <div className="setting-segment" role="group" aria-label="启动首页">
+        {(['local','radio'] as const).map(first =>
+          <button key={first} aria-pressed={design.first === first} onClick={() => change({ first })}>
+            {first === 'local' ? '本地优先' : '花音优先'}
           </button>)}
       </div>
-    })}
+    </section>
+    <section className="appearance-skins">
+      <div className="appearance-line">
+        <h3><Palette size={18} />皮肤</h3>
+        <div className="setting-segment" role="group" aria-label="设置皮肤的页面">
+          {(['local','radio'] as const).map(id =>
+            <button key={id} aria-pressed={target === id} onClick={() => setTarget(id)}>
+              {id === 'local' ? '本地' : '花音'}
+            </button>)}
+        </div>
+      </div>
+      <div className="skin-previews" role="group" aria-label={title + '皮肤'}>
+        {skins.map(([id, name, badge]) => (
+          <button type="button" key={id} aria-label={name} aria-pressed={design[target] === id}
+            onClick={() => change({ [target]: id })}>
+            <i className={'mini-' + id}>
+              {design[target] === id && <span className="skin-tick"><Check size={14} strokeWidth={3} /></span>}
+            </i>
+            <span>{name}{badge && <small>{badge}</small>}</span>
+          </button>
+        ))}
+      </div>
+    </section>
     <button className="preference" aria-pressed={design.splash} onClick={()=>change({splash:!design.splash})}>
-      <Sunrise size={19}/><span>雪夜开屏<small>轻触画面即可跳过</small></span><i>{design.splash && <Check size={15}/>}</i>
+      <Sunrise size={19}/><span>雪夜开屏<small>轻触画面即可跳过</small></span>
+      <i className="appearance-switch" aria-hidden="true" />
     </button>
   </div>
 }

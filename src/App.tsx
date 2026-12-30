@@ -619,7 +619,7 @@ function App() {
       {panel === 'queue' ? queue && (
         <QueueDrawer player={player} close={() => setPanel('')} />
       ) : panel === 'appearance' ? (
-        <Appearance preferences={preferences} glass={glass} changeGlass={setGlass}
+        <Appearance area={isRadio ? 'radio' : 'local'} preferences={preferences} glass={glass} changeGlass={setGlass}
           help={help} close={() => setPanel('')} />
       ) : (
         panel && <Settings sleep={sleep} mode={panel} close={() => setPanel('')} live={!!t.station} />

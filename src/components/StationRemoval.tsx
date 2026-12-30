@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
-import type { RadioPlayer, Station } from '../radio/types';
+import type { RadioGroup, RadioPlayer, Station } from '../radio/types';
 import { Overlay } from './Overlay';
 import { coverStyle } from './PlayerDesign';
 
-function stationButton(target: EventTarget) {
-  return target instanceof Element ? target.closest<HTMLButtonElement>('button[data-station]') : null;
+function pressTarget(target: EventTarget) {
+  return target instanceof Element ? target.closest<HTMLButtonElement>('button[data-station],button[data-group]') : null;
 }
 
-export function useStationRemoval(radio: RadioPlayer) {
+export function useRadioPress(radio: RadioPlayer, editGroup: (group: RadioGroup) => void) {
   const [selected, select] = useState<Station>();
   const hold = useRef<{pointer: number; x: number; y: number; timer: number} | null>(null);
   const suppress = useRef<HTMLButtonElement | null>(null);
@@ -30,15 +30,17 @@ export function useStationRemoval(radio: RadioPlayer) {
   function ask(button: HTMLButtonElement) {
     cancel();
     suppress.current = button;
+    const group = radio.groups.find(g => g.id === button.dataset.group);
+    if (group) return editGroup(group);
     select(radio.stations.find(s => s.id === button.dataset.station));
   }
 
-  // Delegate to the station controls only. Hearts and group controls keep their own clicks.
+  // Only station and group labels handle long press. Adjacent buttons remain independent.
   const events: HTMLAttributes<HTMLDivElement> = {
     onPointerDown(e) {
       cancel();
       suppress.current = null;
-      const button = stationButton(e.target);
+      const button = pressTarget(e.target);
       if (!button || e.button !== 0 || e.isPrimary === false) return;
       button.setPointerCapture?.(e.pointerId);
       hold.current = {
@@ -49,7 +51,7 @@ export function useStationRemoval(radio: RadioPlayer) {
     onPointerMove(e) {
       const start = hold.current;
       if (start && start.pointer === e.pointerId && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
-        suppress.current = stationButton(e.target);
+        suppress.current = pressTarget(e.target);
         cancel();
       }
     },
@@ -57,14 +59,14 @@ export function useStationRemoval(radio: RadioPlayer) {
     onPointerCancel: cancel,
     onLostPointerCapture: cancel,
     onContextMenu(e) {
-      const button = stationButton(e.target);
+      const button = pressTarget(e.target);
       if (!button) return;
       e.preventDefault();
       if (button !== suppress.current) ask(button);
     },
     onKeyDown(e) {
-      const button = stationButton(e.target);
-      if (button && e.key === 'Delete' && !e.repeat) {
+      const button = pressTarget(e.target);
+      if (button && e.key === (button.dataset.group ? 'F2' : 'Delete') && !e.repeat) {
         e.preventDefault();
         ask(button);
       }

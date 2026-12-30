@@ -92,8 +92,9 @@ it('persists independent skins and startup order without overriding explicit lin
   expect(screen.getByRole('main')).toHaveAttribute('data-skin', 'classic');
   await user.click(screen.getByText('设置'));
   await user.click(screen.getByText('花音优先'));
-  await user.click(within(screen.getByRole('group', { name: '本地皮肤' })).getByText('A 放映室'));
-  await user.click(within(screen.getByRole('group', { name: '花音皮肤' })).getByText('B 唱片'));
+  await user.click(within(screen.getByRole('group', { name: '本地皮肤' })).getByText('雪夜放映室'));
+  await user.click(within(screen.getByRole('group', { name: '设置皮肤的页面' })).getByText('花音'));
+  await user.click(within(screen.getByRole('group', { name: '花音皮肤' })).getByText('唱片手帖'));
   await user.click(screen.getByText('雪夜开屏'));
   await user.click(screen.getByLabelText('关闭面板'));
   expect(screen.getByRole('main')).toHaveAttribute('data-page', 'local');
@@ -369,6 +370,26 @@ it('requires a fresh click to confirm a long press and leaves playback untouched
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('creates and edits groups next to the station tabs without starting audio', async () => {
+  history.replaceState(null, '', '/#radio');
+  const user = userEvent.setup();
+  render(<App />);
+  const tabs = within(screen.getByLabelText('电台分区'));
+  await user.click(tabs.getByLabelText('新建电台分组'));
+  await user.type(screen.getByLabelText('分组名称'), '清晨');
+  await user.click(screen.getByLabelText('太阳'));
+  await user.click(within(screen.getByRole('dialog')).getByText('Fluid'));
+  await user.click(screen.getByText('保存'));
+  expect(tabs.getByText('清晨').querySelector('svg')).toHaveClass('lucide-sun');
+  await user.click(tabs.getByLabelText('编辑分组 清晨'));
+  await user.click(screen.getByLabelText('删除分组'));
+  await user.click(screen.getByText('确认删除'));
+  expect(tabs.queryByText('清晨')).not.toBeInTheDocument();
+  fireEvent.contextMenu(tabs.getByText('雅'));
+  expect(screen.getByLabelText('分组名称')).toHaveValue('雅');
+  expect(players).toHaveLength(1);
 });
 
 it('adds directory stations on demand and edits the built-in groups without losing likes', async () => {

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Keyboard, Layers } from 'lucide-react';
+import { ChevronRight, Keyboard, Layers } from 'lucide-react';
 import { Overlay } from './Overlay';
 import { DesignOptions, type useDesign } from './PlayerDesign';
 import type { useSleepTimer } from '../hooks/useSleepTimer';
 
-export function Appearance({ glass, changeGlass, help, close, preferences }: {
+export function Appearance({ glass, changeGlass, help, close, preferences, area }: {
+  area: 'local' | 'radio';
   preferences: ReturnType<typeof useDesign>;
   glass: boolean;
   changeGlass: (value: boolean) => void;
@@ -13,11 +14,11 @@ export function Appearance({ glass, changeGlass, help, close, preferences }: {
 }) {
   return (
     <Overlay title="设置" close={close} kind="preferences">
-      <DesignOptions {...preferences} />
+      <DesignOptions {...preferences} area={area} />
       <button className="preference" aria-pressed={glass} aria-label="毛玻璃质感" onClick={() => changeGlass(!glass)}>
         <Layers size={19} />
-        <span>毛玻璃质感<small>{glass ? '关闭后使用省电模式' : '省电模式已开启'}</small></span>
-        <i>{glass && <Check size={15} />}</i>
+        <span>毛玻璃质感<small>{glass ? '关闭可减少耗电' : '省电模式已开启'}</small></span>
+        <i className="appearance-switch" aria-hidden="true" />
       </button>
       <button className="preference" onClick={help}>
         <Keyboard size={19} /><span>键盘快捷键</span><ChevronRight size={16} />

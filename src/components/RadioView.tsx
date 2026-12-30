@@ -3,6 +3,8 @@ import {
   ArrowUpRight,
   AudioLines,
   SlidersHorizontal,
+  Pencil,
+  Plus,
   ChevronDown,
   Clock3,
   Expand,
@@ -27,10 +29,10 @@ import {
 } from 'lucide-react';
 import { Jacket, coverStyle, type Design } from './PlayerDesign';
 import { formatDuration } from '../lib/format';
-import type { RadioCategory, RadioEntry, RadioPlayer, RadioTab, Station } from '../radio/types';
+import type { RadioGroup, RadioCategory, RadioEntry, RadioPlayer, RadioTab, Station } from '../radio/types';
 import { RotationSettings, modeLabel } from './RotationSettings';
 
-import { useStationRemoval } from './StationRemoval';
+import { useRadioPress } from './StationRemoval';
 import { GroupEditor, GroupIcon, StationSearch } from './RadioDiscovery';
 const searchUrl = (title: string) => 'https://www.bing.com/search?q=' + encodeURIComponent(title + ' 音乐');
 
@@ -220,8 +222,8 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
       return false;
     }
   });
-  const removal = useStationRemoval(radio);
-  const [managing, setManaging] = useState(false);
+  const [managing, setManaging] = useState<RadioGroup | 'new' | 'list'>();
+  const removal = useRadioPress(radio, setManaging);
   const [editing, setEditing] = useState(false);
   useEffect(()=>{ if(!searching)setQuery(''); },[searching]);
   const keyword = searching ? query.trim().toLowerCase() : '';
@@ -393,13 +395,25 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
         <div className="radio-toolbar">
           <nav className="radio-tabs" aria-label="电台分区">
             <button aria-current={!keyword && tab==='all'?'page':undefined} onClick={()=>chooseTab('all')}><Library size={17}/>全部电台</button>
-            {radio.groups.filter(g=>g.ids.length).map(g=><button key={g.id} aria-current={!keyword && tab===g.id?'page':undefined}
-              onClick={()=>chooseTab(g.id)}><GroupIcon name={g.icon}/>{g.name}</button>)}
+            {radio.groups.filter(g => g.ids.length).map(g => {
+              const selected = !keyword && tab === g.id;
+              return <div key={g.id} className="group-tab">
+                <button data-group={g.id} aria-current={selected ? 'page' : undefined}
+                  title="长按或右键编辑分组" aria-keyshortcuts="F2" onClick={() => chooseTab(g.id)}>
+                  <GroupIcon name={g.icon}/>{g.name}
+                </button>
+                {selected && <button className="tab-edit" aria-label={'编辑分组 ' + g.name}
+                  title="编辑分组" onClick={() => setManaging(g)}><Pencil size={14}/></button>}
+              </div>;
+            })}
+            <button className="tab-create" aria-label="新建电台分组" title="新建分组" onClick={() => setManaging('new')}>
+              <Plus size={17}/>
+            </button>
             <button aria-current={!keyword && tab==='likes'?'page':undefined} onClick={()=>chooseTab('likes')}><Heart size={17}/>喜欢</button>
             <button aria-current={!keyword && tab==='recent'?'page':undefined} onClick={()=>chooseTab('recent')}><History size={17}/>最近收听</button>
           </nav>
           <div className="radio-tools">
-            <button className="edit-groups" aria-label="管理分组" title="管理分组" onClick={()=>setManaging(true)}><SlidersHorizontal size={16}/>分组</button>
+            <button className="edit-groups" aria-label="管理分组" title="管理分组" onClick={()=>setManaging('list')}><SlidersHorizontal size={16}/>分组</button>
             {tab === 'all' && !keyword && (
               <label>
                 {radio.category || '中 / 外'}
@@ -444,7 +458,7 @@ export function RadioView({ skin, expand, radio, heroRef, searching, closeSearch
           </div>
         </div>
         {editing && <RotationSettings radio={radio} close={() => setEditing(false)} />}
-        {managing && <GroupEditor radio={radio} close={()=>setManaging(false)} />}
+        {managing && <GroupEditor radio={radio} initial={managing} close={()=>setManaging(undefined)} />}
         {searching && <StationSearch query={query} change={setQuery} close={closeSearch} radio={radio}/>}
         {matches.length > 0 && <StationGrid stations={matches} radio={radio} />}
         {entries.length > 0 && (

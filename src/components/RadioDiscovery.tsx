@@ -19,8 +19,15 @@ export function GroupIcon({name}:{name:string}){
   return <Icon size={17}/>;
 }
 
-export function GroupEditor({radio,close}:{radio:RadioPlayer;close:()=>void}){
-  const [draft,setDraft]=useState<RadioGroup>();
+function newGroup(): RadioGroup {
+  return {id: `group-${Date.now().toString(36)}`, name: '', icon: 'headphones', ids: []};
+}
+
+export function GroupEditor({radio, initial, close}: {
+  radio: RadioPlayer; initial: RadioGroup | 'new' | 'list'; close: () => void;
+}) {
+  const [draft,setDraft]=useState<RadioGroup | undefined>(() =>
+    initial === 'list' ? undefined : initial === 'new' ? newGroup() : initial);
   const [query,setQuery]=useState('');
   const [remove,setRemove]=useState(false);
   function edit(group?:RadioGroup){
@@ -38,7 +45,7 @@ export function GroupEditor({radio,close}:{radio:RadioPlayer;close:()=>void}){
       {radio.groups.map(g=><button className="group-row" key={g.id} aria-label={'编辑 '+g.name} onClick={()=>edit(g)}>
         <GroupIcon name={g.icon}/><strong>{g.name}</strong><small>{g.ids.length} 台</small><Pencil size={16}/>
       </button>)}
-      <button className="group-add" onClick={()=>edit({id:`group-${Date.now().toString(36)}`,name:'',icon:'headphones',ids:[]})}>
+      <button className="group-add" onClick={()=>edit(newGroup())}>
         <Plus size={17}/>新建分组
       </button>
       <p>编辑分组只会改变分类和轮播范围，不影响原有电台与收藏。</p>
@@ -55,11 +62,14 @@ export function GroupEditor({radio,close}:{radio:RadioPlayer;close:()=>void}){
     </> : remove ? <>
       <p>删除「{draft.name}」分组？组内电台仍保留在全部电台中。</p>
       <div className="edit-actions"><button onClick={()=>setRemove(false)}>取消</button>
-        <button className="delete-group" onClick={()=>{radio.editGroups(radio.groups.filter(g=>g.id!==draft.id));edit()}}>确认删除</button>
+        <button className="delete-group" onClick={()=>{radio.editGroups(radio.groups.filter(g=>g.id!==draft.id));initial === 'list' ? edit() : close()}}>确认删除</button>
       </div>
     </> : <>
-      <input aria-label="分组名称" placeholder="分组名称" maxLength={12} value={draft.name}
-        onChange={e=>setDraft({...draft,name:e.target.value})}/>
+      <div className="group-name-field">
+        <span><GroupIcon name={draft.icon}/></span>
+        <input aria-label="分组名称" placeholder="分组名称" maxLength={12} value={draft.name}
+          onChange={e=>setDraft({...draft,name:e.target.value})}/>
+      </div>
       <div className="group-icons" role="group" aria-label="预设图标">
         {Object.entries(icons).map(([id,[Icon,label]])=>
           <button key={id} aria-label={label} title={label} aria-pressed={draft.icon===id}
@@ -79,7 +89,7 @@ export function GroupEditor({radio,close}:{radio:RadioPlayer;close:()=>void}){
       <div className="edit-count" role="status">{reason || '已选 '+draft.ids.length+' 台'}</div>
       <div className="edit-actions">
         {saved&&<button className="delete-group" aria-label="删除分组" onClick={()=>setRemove(true)}><Trash2 size={16}/>删除</button>}
-        <button onClick={()=>edit()}>返回</button>
+        {initial === 'list' ? <button onClick={()=>edit()}>返回</button> : <button onClick={close}>取消</button>}
         <button className="group-add" disabled={!!reason} onClick={()=>{
           const group={...draft,name:draft.name.trim()};
           radio.editGroups(saved?radio.groups.map(g=>g.id===draft.id?group:g):[...radio.groups,group]);
