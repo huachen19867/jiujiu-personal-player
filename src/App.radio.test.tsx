@@ -385,44 +385,42 @@ it('filters featured podcasts without auto-subscribing or starting playback', as
 
 it('creates, renames, reorders, deletes and resets custom podcast topics', async () => {
   mockPodcasts();
-  const user = userEvent.setup();
   history.replaceState(null, '', '/#radio/podcasts');
   render(<App />);
+  await screen.findByLabelText('搜索本节目单集');
   const topics = within(screen.getByRole('group', { name: '播客主题' }));
 
   // Create a custom topic via "+" button
-  await user.click(topics.getByRole('button', { name: '新建播客分类' }));
+  fireEvent.click(topics.getByLabelText('新建播客分类'));
   const modal = screen.getByRole('dialog', { name: '新建分类' });
-  await user.type(within(modal).getByLabelText('分类名称'), '通勤精选');
-  await user.click(within(modal).getByRole('button', { name: /乱翻书/ }));
-  await user.click(within(modal).getByRole('button', { name: /硅谷101/ }));
-  await user.click(within(modal).getByRole('button', { name: '保存' }));
+  fireEvent.change(within(modal).getByLabelText('分类名称'), { target: { value: '通勤精选' } });
+  fireEvent.click(within(modal).getByText('乱翻书', { selector: 'strong' }));
+  fireEvent.click(within(modal).getByText('硅谷101', { selector: 'strong' }));
+  fireEvent.click(within(modal).getByText('保存'));
 
-  expect(topics.getByRole('button', { name: '通勤精选' })).toHaveAttribute('aria-pressed', 'true');
+  expect(topics.getByText('通勤精选')).toHaveAttribute('aria-pressed', 'true');
   const shelf = within(screen.getByLabelText('播客节目'));
   expect(shelf.getAllByRole('button')).toHaveLength(2);
   expect(localStorage.getItem('hanane.podcasts.groups')).toContain('通勤精选');
 
   // Rename directly via the inline pencil button next to the selected topic
-  await user.click(topics.getByRole('button', { name: '编辑分类 通勤精选' }));
+  fireEvent.click(topics.getByLabelText('编辑分类 通勤精选'));
   const editModal = screen.getByRole('dialog', { name: '编辑分类' });
-  const nameInput = within(editModal).getByLabelText('分类名称');
-  await user.clear(nameInput);
-  await user.type(nameInput, '晚间漫谈');
-  await user.click(within(editModal).getByRole('button', { name: '保存' }));
-  expect(topics.getByRole('button', { name: '晚间漫谈' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.change(within(editModal).getByLabelText('分类名称'), { target: { value: '晚间漫谈' } });
+  fireEvent.click(within(editModal).getByText('保存'));
+  expect(topics.getByText('晚间漫谈')).toHaveAttribute('aria-pressed', 'true');
 
   // Reorder and reset via the manage modal
-  await user.click(screen.getByRole('button', { name: '管理播客分类' }));
+  fireEvent.click(screen.getByLabelText('管理播客分类'));
   const listModal = screen.getByRole('dialog', { name: '管理播客分类' });
-  await user.click(within(listModal).getByRole('button', { name: '上移 晚间漫谈' }));
+  fireEvent.click(within(listModal).getByLabelText('上移 晚间漫谈'));
   const stored = JSON.parse(localStorage.getItem('hanane.podcasts.groups') || '[]');
   expect(stored[stored.length - 2].name).toBe('晚间漫谈');
 
-  await user.click(within(listModal).getByRole('button', { name: '恢复默认' }));
-  await user.click(screen.getByRole('button', { name: '确认恢复' }));
-  expect(topics.queryByRole('button', { name: '晚间漫谈' })).not.toBeInTheDocument();
-  expect(topics.getByRole('button', { name: '科技' })).toBeInTheDocument();
+  fireEvent.click(within(listModal).getByText('恢复默认'));
+  fireEvent.click(screen.getByText('确认恢复'));
+  expect(topics.queryByText('晚间漫谈')).not.toBeInTheDocument();
+  expect(topics.getByText('科技')).toBeInTheDocument();
 });
 
 it('filters and reverses the current show without starting audio or fetching again', async () => {
