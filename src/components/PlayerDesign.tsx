@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { readColor, useVisualColor, VisualColor } from './VisualColor';
 import { asset, enhanced } from '../lib/publicAsset';
 import { Check, Sunrise, House, Palette } from 'lucide-react';
 import { stationImage } from './AmbientBackground';
@@ -8,6 +9,7 @@ export type Design = {
   first: 'local' | 'radio';
   local: 'classic' | 'cinema' | 'record';
   radio: 'classic' | 'cinema' | 'record';
+  color: string;
   splash: boolean;
 };
 const key = 'jiujiu.design';
@@ -19,11 +21,13 @@ export function readDesign(): Design {
     first: saved.first === 'local' || saved.first === 'radio' ? saved.first : legacy ? 'radio' : 'local',
     local: saved.local === 'cinema' || saved.local === 'record' ? saved.local : 'classic',
     radio: saved.radio === 'cinema' || saved.radio === 'record' ? saved.radio : 'classic',
+    color: readColor(saved.color),
     splash: saved.splash !== false,
   };
 }
 export function useDesign() {
   const [design, setDesign] = useState(readDesign);
+  useVisualColor(design.color);
   function change(patch: Partial<Design>) {
     const next = { ...design, ...patch };
     setDesign(next);
@@ -73,6 +77,7 @@ export function DesignOptions({ design, change, area }: ReturnType<typeof useDes
         ))}
       </div>
     </section>
+    <VisualColor color={design.color} change={color => change({color})} />
     <button className="preference" aria-pressed={design.splash} onClick={()=>change({splash:!design.splash})}>
       <Sunrise size={19}/><span>雪夜开屏<small>轻触画面即可跳过</small></span>
       <i className="appearance-switch" aria-hidden="true" />

@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Mic2, Pause, Play, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowUpRight, Check, Heart, Mic2, Pause, Play, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { formatDuration } from '../lib/format';
 import { episodes, findShows, latestEpisodes, read, save, showUrl, type Episode, type Show } from './catalog';
 import { position, type PodcastPlayer } from './usePodcast';
 import featured from './featured.json';
 import { CoverScene, Jacket, type Design } from '../components/PlayerDesign';
 import { fallback } from '../hooks/useArtwork';
+
+import './paper.css';
+
+// Do not invent numbers for unnumbered episodes or split decimal titles.
+function byline(ep: Episode, showId: number) {
+  const match = ep.title.match(/^(?:(?:EP|Vol)\.?\s*)?(\d{1,3})[.．、](?!\d)\s*(.+)$/i);
+  const body = match?.[2] ?? ep.title;
+  const interview = showId === 1883429226 ? body.match(/^([^：]{1,15})：(.+)$/) : null;
+  return { number: match?.[1], guest: interview?.[1], title: interview?.[2] ?? body };
+}
 
 const byId = new Map(featured.map((s) => [s.id, s]));
 const topics = ['全部', '科技', '商业', '科学', '人文', '成长'];
@@ -34,12 +44,19 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
   const [list, setList] = useState<Episode[]>([]);
   const [episodeQuery, setEpisodeQuery] = useState('');
   const [oldestFirst, setOldestFirst] = useState(false);
+  const [hearts, setHearts] = useState<number[]>(() => read('favorites', []));
+  const [onlyHearts, setOnlyHearts] = useState(false);
+  function toggleHeart(id: number) {
+    const next = hearts.includes(id) ? hearts.filter(x => x !== id) : [...hearts, id];
+    setHearts(next);
+    save('favorites', next);
+  }
   const filtered = useMemo(() => {
     const words = episodeQuery.trim().toLowerCase().split(/\s+/);
-    const matches = list.filter((episode) => words.every((word) => episode.title.toLowerCase().includes(word)));
+    const matches = list.filter((episode) => (!onlyHearts || hearts.includes(episode.id)) && words.every((word) => episode.title.toLowerCase().includes(word)));
     return oldestFirst ? matches.reverse() : matches;
-  }, [list, episodeQuery, oldestFirst]);
-  useEffect(() => { setEpisodeQuery(''); setOldestFirst(false); }, [show.id]);
+  }, [list, episodeQuery, oldestFirst, onlyHearts, hearts]);
+  useEffect(() => { setEpisodeQuery(''); setOldestFirst(false); setOnlyHearts(false); }, [show.id]);
   const playingId = player.item?.episode.id;
   const offsets = useMemo(() => Object.fromEntries(list.map((ep) =>
     [ep.id, ep.id === playingId ? 0 : position(ep.id)])), [list, playingId]);
@@ -158,11 +175,11 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
           {hasUpdate(s) ? <span className="pod-dot" aria-label="有更新" /> : null}
         </button>)}
       </div> : <p className="pod-note" role="status">{term ? searchStatus : '还没有订阅。去「发现节目」选一档喜欢的播客吧。'}</p>}
-      <div className="pod-feature">
-        {skin==='record' ? <Jacket image={show.image} caption={displayName(show)} script="On Air"/> : <Cover key={show.id} show={show}/>}
+      <div className={skin === 'classic' ? 'pod-feature pod-landscape' : 'pod-feature'}>
+        {skin==='record' ? <Jacket image={show.image} caption={displayName(show)} script="On Air"/> : skin !== 'classic' && <Cover key={show.id} show={show}/>}
         <div>
           <small><Mic2 size={16} />{show.author}</small>
-          <h1>{displayName(show)}</h1>
+          <h1>{displayName(show)}{skin === 'classic' && <span aria-hidden="true">花<br/>音</span>}</h1>
           {pick && <p>{pick.note}</p>}
           <div>
             <button onClick={follow} aria-pressed={subscribed} aria-label={subscribed ? '取消订阅' : '订阅节目'}>
@@ -172,33 +189,54 @@ export function PodcastView({ player, skin }: { player: PodcastPlayer; skin: Des
           </div>
         </div>
       </div>
-      <div className="pod-heading">
+      <div className="pod-heading paper-heading">
         <h2>单集 {list.length > 0 && <small>{filtered.length} 期</small>}</h2>
         {list.length > 0 && (
           <div className="episode-tools">
             <label><Search size={15} /><input type="search" placeholder="搜索本节目单集" aria-label="搜索本节目单集"
               value={episodeQuery} onChange={(e) => setEpisodeQuery(e.target.value)} /></label>
+            <button className="heart-filter" aria-pressed={onlyHearts} aria-label="只看收藏单集" title="只看收藏单集"
+              onClick={() => setOnlyHearts(!onlyHearts)}><Heart size={17}/></button>
             <button onClick={() => setOldestFirst(!oldestFirst)}>{oldestFirst ? '最早优先' : '最新优先'}</button>
           </div>
         )}
         <button onClick={() => setRefresh(refresh + 1)}><RefreshCw size={15} />刷新</button>
       </div>
       {message && <p className="pod-note" role="status">{message}</p>}
-      {list.length > 0 && !filtered.length && <p className="pod-note" role="status">没有匹配的单集</p>}
-      <ul className="pod-list">
+      {list.length > 0 && !filtered.length && <p className="pod-note" role="status">{onlyHearts && !episodeQuery ? '本节目还没有收藏的单集' : '没有匹配的单集'}</p>}
+      <ul className="pod-list paper-list">
         {filtered.map((ep) => {
           const selected = player.item?.episode.id === ep.id;
           const playing = selected && player.active;
           const elapsed = selected ? player.time : offsets[ep.id];
+          const {number, guest, title} = byline(ep, show.id);
+          const duration = (selected && player.duration) || ep.seconds;
+          const progress = duration > 0 ? Math.min(100, elapsed / duration * 100) : 0;
           return <li key={ep.id} className={selected ? 'selected' : ''}>
-            <button disabled={!ep.audio} aria-label={(playing ? '暂停 ' : '播放 ') + ep.title}
+            <button className="paper-episode" disabled={!ep.audio} aria-label={(playing ? '暂停 ' : '播放 ') + ep.title}
               onClick={() => playing ? player.stop() : player.play({ show, episode: ep })}>
-              <span className="pod-play">{playing ? <Pause size={17} /> : <Play size={17} />}</span>
-              <span><strong>{ep.title}</strong>
-                <small>{ep.date.slice(0, 10)}{ep.seconds > 0 && '　' + Math.ceil(ep.seconds / 60) + ' 分钟'}
-                  {elapsed > 0 && '　已听 ' + formatDuration(elapsed)}{!ep.audio && '　请前往节目页'}</small>
+              <span className="issue" aria-hidden="true">
+                <i>{number ?? <Play size={18}/>}</i>
+                <span style={{backgroundImage: 'conic-gradient(var(--hot) ' + progress + '%, var(--rule) 0)'}}>
+                  {playing ? <Pause size={16} /> : <Play size={16} />}
+                </span>
               </span>
+              <span className="issue-copy">
+                <strong>{title}</strong>
+                <small>
+                  {selected && number && <span>EP. {number}</span>}
+                  {guest && <b>{guest}</b>}
+                  <time>{ep.date.slice(0, 10).replaceAll('-', '.')}</time>
+                  {duration > 0 && <span className="issue-mobile-time">{formatDuration(duration)}</span>}
+                  {elapsed > 0 && <span className="issue-offset">已听 {formatDuration(elapsed)}</span>}
+                  {!ep.audio && <span>请前往节目页</span>}
+                </small>
+              </span>
+              {duration > 0 && <span className="issue-duration">{formatDuration(duration)}</span>}
             </button>
+            <button className="issue-fav" aria-pressed={hearts.includes(ep.id)} aria-label={'收藏单集 ' + ep.title}
+              title={hearts.includes(ep.id) ? '取消收藏' : '收藏单集'}
+              onClick={() => toggleHeart(ep.id)}><Heart size={17}/></button>
             <a href={showUrl(show.id, ep.id)} target="_blank" rel="noreferrer"
               aria-label={'打开单集页面 ' + ep.title}><ArrowUpRight size={18} /></a>
           </li>;

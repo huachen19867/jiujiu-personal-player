@@ -1,0 +1,80 @@
+@font-face{font-family:Interview;src:url(/fonts/Interviews.ttf);font-display:swap}
+.podcasts{--print:Georgia,Interview,"Songti SC",STSong,SimSun,serif}
+html .podcasts .pod-landscape {
+  --veil:linear-gradient(90deg,#f3eee3 0%,#f3eee3d4 24%,transparent 52%);
+  background:var(--veil),url(/radio/paper-landscape.webp) 60% center / cover;
+  color:#232d29;border-radius:5px;min-height:clamp(210px,18vw,248px);
+  justify-content:flex-end;padding:24px 5%;
+}
+html[data-tinted] .podcasts .pod-landscape {
+  --veil:linear-gradient(90deg,var(--paper),color-mix(in srgb,var(--paper) 88%,transparent) 24%,transparent 72%);
+  background-color:var(--paper);
+}
+html[data-theme=night] .podcasts .pod-landscape {
+  --veil:linear-gradient(90deg,var(--paper),color-mix(in srgb,var(--paper) 86%,transparent) 26%,#10152240 80%);
+  color:var(--ink);
+}
+.pod-landscape>div{width:min(53%,560px)}
+.pod-landscape h1{font:normal clamp(32px,4vw,57px)/1.22 var(--print);letter-spacing:.07em;margin:6px 0 9px}
+.pod-landscape h1 span{
+  display:inline-block;font:normal 13px/1.2 var(--print);vertical-align:middle;margin-left:10px;
+  background:#ad4227;color:#fff7ef;text-align:center;letter-spacing:0;padding:4px;border-radius:3px;transform:rotate(4deg)
+}
+.pod-landscape p{margin:0 0 15px;font-size:14px;text-wrap:pretty}
+.pod-landscape small{font-size:12px;letter-spacing:.09em;color:var(--hot)}
+.pod-landscape button{padding:7px 15px;font-size:13px;color:var(--accent-ink)}
+.pod-landscape a{font-size:13px}
+.paper-heading.pod-heading{margin:16px 0 0;padding:10px 0 14px;border-bottom:1px solid var(--ink)}
+.paper-heading h2{font:normal 23px var(--print)}
+.paper-heading .heart-filter{width:34px;justify-content:center}
+.paper-heading .episode-tools label{background:transparent}
+.paper-heading .episode-tools label:focus-within{background:var(--tint)}
+.paper-list li{gap:0}
+.paper-list .paper-episode{min-height:90px;gap:26px;padding:16px 0}
+.issue{position:relative;display:grid;place-items:center;flex:none;width:46px;height:46px;color:var(--quiet)}
+.issue i{font:italic 32px Georgia}
+.issue>span,.issue>span:before{display:grid;place-items:center;position:absolute;inset:0;border-radius:50%}
+.issue>span{color:var(--hot);opacity:0}
+.issue>span:before{content:"";inset:2px;background:var(--paper)}
+.issue>span svg{position:relative;fill:currentColor}
+.paper-list .selected .issue>span,.paper-episode:enabled:is(:hover,:focus-visible) .issue>span{opacity:1}
+.paper-list .selected .issue i,.paper-episode:enabled:is(:hover,:focus-visible) .issue i{opacity:0}
+.issue-copy{flex:1;min-width:0}
+.paper-list strong{font:normal 18px/1.55 var(--print);letter-spacing:.025em;text-wrap:pretty}
+.paper-list .issue-copy small{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--quiet);margin-top:6px}
+.issue-copy b{font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.issue-offset,.paper-episode:enabled:hover strong{color:var(--hot)}
+.issue-duration{font-size:14px;font-variant-numeric:tabular-nums;color:var(--quiet);margin-right:16px}
+.issue-mobile-time{display:none}
+.paper-list li .issue-fav,.paper-list li a{flex:none;display:grid;place-items:center;padding:0;width:42px;height:44px;color:var(--quiet)}
+.paper-list li :is(.issue-fav,a):hover{color:var(--hot)}
+@media(max-width:760px){
+  .paper-list .paper-episode{gap:12px;min-height:0}
+  .issue-duration{display:none}
+  .issue-mobile-time{display:inline}
+  .paper-list strong{font-size:16px}
+  .paper-heading .episode-tools{order:3;flex-basis:100%;gap:6px}
+  .paper-heading .episode-tools label{padding:0 5px;min-width:0;flex:1}
+  .paper-heading .episode-tools input{width:100%}
+  .paper-heading.pod-heading{margin-top:9px;flex-wrap:wrap;gap:3px;padding:5px 0}
+  .paper-heading h2{font-size:19px}
+  html .podcasts .pod-landscape{padding:18px 5%;min-height:176px;background-position:55% center}
+  html[data-theme=night] .podcasts .pod-landscape{--veil:linear-gradient(90deg,var(--paper),color-mix(in srgb,var(--paper) 79%,transparent) 47%,#10152233 95%)}
+  .pod-landscape>div{width:72%}
+  .pod-landscape p{font-size:12px;margin-bottom:10px}
+  .pod-landscape h1{font-size:30px}
+  .pod-landscape h1 span{font-size:10px}
+  .pod-landscape small{font-size:11px}
+  .pod-landscape button,.pod-landscape a{font-size:12px}
+  .pod-landscape div>div{gap:10px}
+  html[data-theme=day] .podcasts .pod-landscape{--veil:linear-gradient(90deg,var(--paper),color-mix(in srgb,var(--paper) 84%,transparent) 38%,transparent 93%)}
+}
+@media(max-width:540px){
+  .paper-list li{display:grid;grid-template-columns:minmax(0,1fr) 34px;grid-template-rows:1fr 1fr}
+  .paper-list li .issue-fav,.paper-list li a{width:34px;height:100%;min-height:36px}
+  .paper-list .paper-episode{grid-row:1/3;gap:10px;padding:14px 0}
+  .issue{align-self:flex-start;width:31px;height:31px}
+  .issue i{font-size:21px}
+  .issue-copy strong{font-size:15px;letter-spacing:0}
+  .paper-list .issue-copy small{gap:3px 8px;font-size:11px}
+}

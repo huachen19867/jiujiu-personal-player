@@ -8,6 +8,10 @@
 
 打开[设置](docs/preview/hana-settings.jpg)，在「皮肤」右侧选择「本地」或「花音」，点预览图即可换肤。默认编辑当前页面，两个页面各自记住选择。第一套[经典](docs/preview/hana-classic.jpg)保留原版布局，也是两栏的默认选项。另有 [A 雪夜放映室](docs/preview/hana-cinema.jpg)和 [B 唱片手帖](docs/preview/hana-record.jpg)。A 的圆形台标可以横滑，点台标即可切台。
 
+在设置的[主视觉颜色](docs/preview/hana-color.jpg)里，可选奶油黄（原色）、樱花粉、雾霾蓝、青瓷绿、藤萝紫、杏桃橙。点「更多」打开[调色盘](docs/preview/hana-palette.jpg)，拖动或输入六位十六进制色值即可预览并自动保存。颜色在本地、花音之间共用，日夜模式会调整明暗。选奶油黄即可恢复默认。
+
+经典皮肤的播客页采用[纸上访谈](docs/preview/hana-paper.jpg)山水横幅。单集列表中点击期号或标题即可播放，当前集显示进度环。点爱心收藏单集，搜索栏旁的爱心可筛选本节目已收藏的单集。收藏仅存在当前浏览器。
+
 「启动首页」决定导航顺序和下次直接打开时显示的页面。带有 `#local`、`#radio` 或 `#radio/podcasts` 的链接会直接打开指定页面。雪夜开屏可点击跳过，也可以在设置中关闭。系统启用减少动态效果时直接进入首页。
 
 ![本地音乐与歌单](docs/preview/glass-library.jpg)
