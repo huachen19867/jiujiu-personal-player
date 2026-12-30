@@ -66,7 +66,7 @@ jobs:
       - name: Verify encoding and unit tests
         run: |
           npm run check:encoding
-          npm test -- --run
+          npm test -- --run --maxWorkers=1
 
       - name: Build web bundle and sync Capacitor Android
         run: npm run android:sync
@@ -112,6 +112,6 @@ jobs:
             gh release upload "${TAG_NAME}" "${APK_PATH}" --clobber
           else
             gh release create "${TAG_NAME}" "${APK_PATH}" \
-              --title "${TAG_NAME} 修复首次点击播放失败" \
-              --notes "修复 Android 启动恢复和歌曲加载期间首次点击播放可能误报格式不支持的问题。加载完成后会自动执行本次播放请求。"
+              --title "${TAG_NAME} 99新自用唱机 · 花音电台" \
+              --generate-notes
           fi
