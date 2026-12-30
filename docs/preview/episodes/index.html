@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>花音 · 灯下白 ｜ 单集设计预览</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="../studio/icons.js"></script>
+<script defer src="data.js"></script>
+<script defer src="art.js"></script>
+<script defer src="covers.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>花音<span>播客</span></div>
+  <nav aria-label="设计方案">
+    <a href="#A"><b>A</b>纸上访谈</a><a href="#B"><b>B</b>深夜磁带</a><a href="#C"><b>C</b>声音画廊</a>
+  </nav>
+  <div class="demo">静音样稿</div>
+</header>
+<main>
+  <aside>
+    <div class="hero">
+      <canvas id="mountains" width="2700" height="530" aria-hidden="true"></canvas>
+      <div class="mast">
+        <div class="kicker">HANA &nbsp; / &nbsp; INTERVIEWS</div>
+        <h1>灯下白</h1>
+        <p>AI 真人访谈节目 <em></em> 吴熳 Rosia</p>
+      </div>
+      <div id="artwork" aria-hidden="true"></div>
+    </div>
+    <section id="player" aria-label="模拟播放器"></section>
+  </aside>
+  <section class="catalog">
+    <div class="tools">
+      <h2>单集选 <sup></sup></h2>
+      <label class="search"><input type="search" placeholder="搜单集或嘉宾" aria-label="搜单集或嘉宾"></label>
+      <button id="likes" aria-label="只看收藏" title="只看收藏"></button>
+      <button id="sort" aria-label="切换日期排序"><span>最新</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h11M3 11h7M3 17h4M18 6v14l-4-4m4 4 4-4"/></svg></button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+</body>
+</html>

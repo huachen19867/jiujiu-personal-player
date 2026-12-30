@@ -12,6 +12,8 @@
 
 ![本地音乐与歌单](docs/preview/glass-library.jpg)
 
+花音播客的[三套单集样稿](docs/preview/episodes/README.md)可以看[三屏对照图](docs/preview/episodes/compare.jpg)。解压后打开 [docs/preview/episodes/index.html](docs/preview/episodes/index.html)，按 1、2、3 比较纸上访谈、深夜磁带和声音画廊。样稿仅模拟播放。
+
 想回看最初的设计样稿，可以先看[手机三屏对照](docs/preview/studio/compare.jpg)，或看桌面版的[雪夜放映室](docs/preview/studio/a.jpg)、[唱片手帖](docs/preview/studio/b.jpg)和[蓝调频率](docs/preview/studio/c.jpg)。解压完整 ZIP 后，双击 [docs/preview/studio/index.html](docs/preview/studio/index.html) 体验交互，按 1、2、3 切换方案。[三屏对照页](docs/preview/studio/compare.html) 可同时操作三个独立样稿。样稿中的电台和播客为静音演示，可选择本地音频试听，刷新后不保留文件和收藏。根目录仍为正式播放器。
 
 A「雪夜放映室」会随选中的电台、播客或本地音乐[渐变换封面](docs/preview/studio/covers.jpg)。首台保留雪夜女孩。试听本地歌曲时优先读取内嵌封面，读不到时用示例插画。开启系统的减少动态效果后直接换图。
