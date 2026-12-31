@@ -26,7 +26,7 @@ public final class PlaybackService extends MediaSessionService {
             .build();
         player.setAudioAttributes(audioAttributes, PlaybackServicePolicy.shouldHandleAudioFocus());
         player.setHandleAudioBecomingNoisy(PlaybackServicePolicy.shouldHandleBecomingNoisy());
-        player.setWakeMode(C.WAKE_MODE_LOCAL);
+        player.setWakeMode(PlaybackServicePolicy.wakeMode());
         mediaSession = new MediaSession.Builder(this, player).build();
     }
 

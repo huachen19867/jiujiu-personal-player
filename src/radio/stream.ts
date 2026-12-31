@@ -1,4 +1,11 @@
 import { ramp, cancelRamp } from '../lib/fade';
+import {
+  getNativeAudioPlayer,
+  type NativeAudioPlayerEvent,
+  type NativeAudioPlayerEventPayload,
+  type NativeAudioPlayerPlugin,
+  type NativePluginListenerHandle,
+} from '../lib/nativeBridge';
 import { asset, enhanced } from '../lib/publicAsset';
 import { watchSong } from './metadata';
 import type { RadioPlayer, Station } from './types';
@@ -89,13 +96,203 @@ export interface LiveStream {
   setLevel: (volume: number, muted: boolean) => void;
 }
 
+function openNativeStream(
+  native: NativeAudioPlayerPlugin,
+  station: Station,
+  urls: string[],
+  initialVolume: number,
+  initialMuted: boolean,
+  events: StreamEvents,
+): LiveStream {
+  const songId = 'radio:' + station.id;
+  let volume = initialVolume;
+  let muted = initialMuted;
+  let attempt = 0;
+  let source = 0;
+  let watchdog: number | undefined;
+  let closed = false;
+  let liveAt: number | undefined;
+  let waiting = false;
+  let metaController: AbortController | undefined;
+  const listenerHandles: NativePluginListenerHandle[] = [];
+
+  const isCurrentEvent = (event?: NativeAudioPlayerEventPayload) =>
+    !closed && (!event?.source || event.source === 'radio') && (!event?.songId || event.songId === songId);
+
+  const registerListener = (
+    eventName: NativeAudioPlayerEvent,
+    listener: (event?: NativeAudioPlayerEventPayload) => void,
+  ) => {
+    if (!native.addListener) return;
+    void Promise.resolve(native.addListener(eventName, listener)).then((handle) => {
+      if (!handle) return;
+      if (closed) {
+        void handle.remove();
+        return;
+      }
+      listenerHandles.push(handle);
+    });
+  };
+
+  function cleanupMeta() {
+    metaController?.abort();
+    metaController = undefined;
+  }
+
+  function startWatchingSong() {
+    if (liveAt !== undefined || closed) return;
+    liveAt = Date.now();
+    cleanupMeta();
+    metaController = new AbortController();
+    const signal = metaController.signal;
+    try {
+      watchSong(
+        station,
+        (title) => {
+          if (closed || signal.aborted) return;
+          events.title(title);
+          void native.updateMetadata?.({
+            source: 'radio',
+            title: station.name,
+            artist: title,
+            playlist: '花音电台',
+          });
+        },
+        signal,
+        false,
+      );
+    } catch {
+      /* Metadata is optional. */
+    }
+  }
+
+  function markPlaying() {
+    if (closed) return;
+    waiting = false;
+    window.clearTimeout(watchdog);
+    events.status('直播中');
+    startWatchingSong();
+  }
+
+  function wait(hls: boolean) {
+    if (closed || waiting) return;
+    waiting = true;
+    const timeout = hls ? 23000 : station.zeno ? 18000 : liveAt !== undefined ? 15000 : 10000;
+    watchdog = window.setTimeout(() => fail('连接超时'), timeout);
+    if (liveAt !== undefined) events.status('缓冲中');
+  }
+
+  function fail(reason: string) {
+    if (closed) return;
+    window.clearTimeout(watchdog);
+    waiting = false;
+    cleanupMeta();
+    if (!navigator.onLine) {
+      events.failed('网络已断开，联网后请重试。', false);
+      return;
+    }
+    if (liveAt !== undefined && Date.now() - liveAt >= 30000) {
+      attempt = 0;
+    }
+    const maxRetries = urls.length > 2 ? 2 : 1;
+    if (attempt >= maxRetries) {
+      events.failed(reason + '，请重试或换台。', true);
+      return;
+    }
+    const previousUrl = urls[source];
+    source = (source + 1) % urls.length;
+    attempt += 1;
+    watchdog = window.setTimeout(connect, attempt === 1 ? 350 : 700);
+    events.status(urls[source] === previousUrl ? '重新连接' : '切换线路');
+  }
+
+  registerListener('play', (event) => {
+    if (!isCurrentEvent(event)) return;
+    markPlaying();
+  });
+  registerListener('progress', (event) => {
+    if (!isCurrentEvent(event)) return;
+    if (event?.isPlaying) {
+      markPlaying();
+    } else if (event?.playbackState === 'buffering' && event?.playWhenReady) {
+      const url = urls[source];
+      const hls = url === station.url ? Boolean(station.hls) : url.endsWith('.m3u8');
+      wait(hls);
+    }
+  });
+  registerListener('pause', (event) => {
+    if (!isCurrentEvent(event)) return;
+    if (!event?.playWhenReady) events.paused();
+  });
+  registerListener('ended', (event) => {
+    if (!isCurrentEvent(event)) return;
+    fail('电台中断了直播');
+  });
+  registerListener('error', (event) => {
+    if (!isCurrentEvent(event)) return;
+    fail(event?.message ? '直播流连接失败' : '直播流连接失败');
+  });
+
+  function connect() {
+    if (closed) return;
+    const url = urls[source];
+    const hls = url === station.url ? Boolean(station.hls) : url.endsWith('.m3u8');
+    waiting = false;
+    window.clearTimeout(watchdog);
+    wait(hls);
+    void native
+      .load({
+        source: 'radio',
+        uri: url,
+        songId,
+        title: station.name,
+        artist: station.genre || '花音电台',
+        playlist: '花音电台',
+        mimeType: hls ? 'application/x-mpegURL' : undefined,
+        volume: muted ? 0 : volume,
+        playbackMode: 'sequence',
+      })
+      .then(() => {
+        if (!closed) return native.play();
+      })
+      .catch(() => fail('直播流无法播放'));
+  }
+
+  connect();
+  return {
+    close() {
+      if (closed) return;
+      closed = true;
+      window.clearTimeout(watchdog);
+      cleanupMeta();
+      listenerHandles.forEach((handle) => {
+        void handle.remove();
+      });
+      listenerHandles.length = 0;
+      if (native.stop) {
+        void native.stop({ source: 'radio' });
+      } else {
+        void native.pause({ source: 'radio' });
+      }
+    },
+    setLevel(level, isMuted) {
+      volume = level;
+      muted = isMuted;
+      if (!closed) {
+        void native.setVolume({ volume: isMuted ? 0 : level, source: 'radio' });
+      }
+    },
+  };
+}
+
 // A station owns one retry budget. Closing it retires the current attempt and
 // any pending backoff, including when no audio element is currently playing.
 export function openStream(station: Station, volume: number, muted: boolean, events: StreamEvents): LiveStream {
+  const native = getNativeAudioPlayer();
   const urls = [station.url];
   const relay = '/stream/' + station.id;
-  if (enhanced && station.interval) urls.unshift(relay);
-  if (station.backup) urls.push(enhanced && station.id === 'jpop' ? relay : station.backup);
+  if (!native && enhanced && station.interval) urls.unshift(relay);
+  if (station.backup) urls.push(!native && enhanced && station.id === 'jpop' ? relay : station.backup);
   if (station.soma) {
     // Keep each channel's advertised bitrate on alternate mirrors.
     const mirror = new URL(station.url);
@@ -103,6 +300,9 @@ export function openStream(station: Station, volume: number, muted: boolean, eve
       mirror.hostname = host + '.somafm.com';
       if (!urls.includes(mirror.href)) urls.push(mirror.href);
     }
+  }
+  if (native) {
+    return openNativeStream(native, station, urls, volume, muted, events);
   }
   let attempt = 0;
   let source = 0;

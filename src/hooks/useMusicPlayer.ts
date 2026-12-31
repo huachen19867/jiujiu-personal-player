@@ -256,7 +256,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
       audio.volume = volume;
     }
     if (currentSongRef.current?.nativeUri && nativeAudioPlayer) {
-      void nativeAudioPlayer.setVolume({ volume });
+      void nativeAudioPlayer.setVolume({ volume, source: 'local' });
     }
   }, [audio, nativeAudioPlayer, volume]);
 
@@ -270,7 +270,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
       cancelRamp(audio);
       audio.pause();
       audio.src = '';
-      void nativeAudioPlayer?.pause();
+      void nativeAudioPlayer?.pause({ source: 'local' });
       nativeLoadedSongIdRef.current = null;
       setIsPlaying(false);
       setCurrentTime(0);
@@ -332,6 +332,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
 
       void nativeAudioPlayer
         .load({
+          source: 'local',
           uri: currentSong.nativeUri,
           volume: volumeRef.current,
           mimeType: currentSong.type,
@@ -436,7 +437,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
     if (nativeAudioPlayer) {
       // The native service can be playing before getState() restores the current song.
       nativePausePending.current = request;
-      void Promise.resolve(nativeAudioPlayer.pause())
+      void Promise.resolve(nativeAudioPlayer.pause({ source: 'local' }))
         .catch(() => {
           if (request === playbackRequest.current) setErrorMessage('本地播放暂停失败。');
         })
@@ -698,6 +699,10 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
         if (canceled) {
           return;
         }
+        if (state.source && state.source !== 'local') {
+          setIsPlaying(false);
+          return;
+        }
 
         const trackChanged = syncNativeTrackState(state);
         if (!trackChanged) {
@@ -745,12 +750,20 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
       });
     };
 
+    const isForeignSource = (event?: NativeAudioPlayerEventPayload | null) =>
+      Boolean(event?.source && event.source !== 'local');
+
     registerListener('ended', (event) => {
+      if (isForeignSource(event)) return;
       endRef.current?.();
       syncNativeTrackState(event);
       setIsPlaying(false);
     });
-    const handleNativePlay = () => {
+    const handleNativePlay = (event?: NativeAudioPlayerEventPayload) => {
+      if (isForeignSource(event)) {
+        setIsPlaying(false);
+        return;
+      }
       // Android's media notification can resume playback without a UI action.
       if (nativePausePending.current === playbackRequest.current) return;
       explicitlyPaused.current = false;
@@ -758,13 +771,24 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
       setIsPlaying(true);
     };
     registerListener('play', handleNativePlay);
-    registerListener('pause', () => setIsPlaying(false));
+    registerListener('pause', (event) => {
+      if (isForeignSource(event)) return;
+      setIsPlaying(false);
+    });
     registerListener('trackChanged', (event) => {
-      if (event?.isPlaying) handleNativePlay();
+      if (isForeignSource(event)) {
+        setIsPlaying(false);
+        return;
+      }
+      if (event?.isPlaying) handleNativePlay(event);
       syncNativeTrackState(event);
     });
-    registerListener('progress', syncNativeTrackState);
+    registerListener('progress', (event) => {
+      if (isForeignSource(event)) return;
+      syncNativeTrackState(event);
+    });
     registerListener('error', (event) => {
+      if (isForeignSource(event)) return;
       syncNativeTrackState(event);
       setIsPlaying(false);
       setErrorMessage(
@@ -1012,7 +1036,7 @@ export function useMusicPlayer(onBeforeLocalPlay?: () => void, onEnd?: () => boo
     (time: number) => {
       const safeTime = Math.max(0, Math.min(time, duration || time));
       if (currentSongRef.current?.nativeUri && nativeAudioPlayer) {
-        void nativeAudioPlayer.seek({ position: safeTime });
+        void nativeAudioPlayer.seek({ position: safeTime, source: 'local' });
       } else {
         audio.currentTime = safeTime;
       }

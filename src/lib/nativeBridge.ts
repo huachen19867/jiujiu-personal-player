@@ -14,6 +14,8 @@ export interface NativeMusicPickerPlugin {
   scanAudioFiles?: () => Promise<NativeMusicPickerResult>;
 }
 
+export type NativeAudioSource = 'local' | 'radio' | 'podcasts';
+
 export interface NativeAudioQueueItem {
   songId: string;
   playlistId: string;
@@ -26,14 +28,19 @@ export interface NativeAudioQueueItem {
 }
 
 export interface NativeAudioPlayerState {
+  source?: NativeAudioSource;
   currentTime: number;
   duration: number;
   isPlaying: boolean;
+  playWhenReady?: boolean;
+  playbackState?: 'idle' | 'buffering' | 'ready' | 'ended';
+  playbackRate?: number;
   ended: boolean;
   songId?: string;
   playlistId?: string;
   songIndex?: number;
   title?: string;
+  artist?: string;
   playlist?: string;
 }
 
@@ -44,13 +51,19 @@ export interface NativePluginListenerHandle {
 export type NativeAudioPlayerEvent = 'ended' | 'play' | 'pause' | 'trackChanged' | 'progress' | 'error';
 
 export interface NativeAudioPlayerEventPayload {
+  source?: NativeAudioSource;
   currentTime?: number;
   duration?: number;
   isPlaying?: boolean;
+  playWhenReady?: boolean;
+  playbackState?: 'idle' | 'buffering' | 'ready' | 'ended';
+  playbackRate?: number;
+  ended?: boolean;
   songId?: string;
   playlistId?: string;
   songIndex?: number;
   title?: string;
+  artist?: string;
   playlist?: string;
   message?: string;
   errorCode?: number | string;
@@ -60,22 +73,36 @@ export interface NativeAudioPlayerPlugin {
   load: (options: {
     uri: string;
     volume: number;
+    source?: NativeAudioSource;
     mimeType?: string;
     title?: string;
+    artist?: string;
     playlist?: string;
+    artworkUri?: string;
     songId?: string;
     playlistId?: string;
     songIndex?: number;
+    initialPosition?: number;
+    playbackRate?: number;
     queue?: NativeAudioQueueItem[];
     queueIndex?: number;
     playbackMode?: string;
   }) => Promise<{ duration: number }>;
   play: () => Promise<void>;
-  pause: () => Promise<void>;
+  pause: (options?: { source?: NativeAudioSource }) => Promise<void>;
+  stop?: (options?: { source?: NativeAudioSource }) => Promise<void>;
   next?: () => Promise<void>;
   previous?: () => Promise<void>;
-  seek: (options: { position: number }) => Promise<void>;
-  setVolume: (options: { volume: number }) => Promise<void>;
+  seek: (options: { position: number; source?: NativeAudioSource }) => Promise<void>;
+  setVolume: (options: { volume: number; source?: NativeAudioSource }) => Promise<void>;
+  setPlaybackRate?: (options: { rate: number; source?: NativeAudioSource }) => Promise<void>;
+  updateMetadata?: (options: {
+    source?: NativeAudioSource;
+    title?: string;
+    artist?: string;
+    playlist?: string;
+    artworkUri?: string;
+  }) => Promise<void>;
   setQueue?: (options: {
     queue: NativeAudioQueueItem[];
     queueIndex: number;

@@ -22,6 +22,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import org.json.JSONException;
@@ -31,13 +32,21 @@ import org.json.JSONObject;
 public final class NativeAudioPlayerPlugin extends Plugin {
     private static final String EXTRA_PLAYLIST_ID = "playlistId";
     private static final String EXTRA_SONG_INDEX = "songIndex";
+    private static final String EXTRA_SOURCE = "source";
+    private static final String SOURCE_LOCAL = "local";
     private static final long PROGRESS_INTERVAL_MS = 500L;
 
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onIsPlayingChanged(boolean isPlaying) {
-            notifyPlaybackEvent(isPlaying ? "play" : "pause");
+            if (isPlaying) {
+                notifyPlaybackEvent("play");
+            } else if (controller == null || !controller.getPlayWhenReady()) {
+                notifyPlaybackEvent("pause");
+            } else {
+                notifyPlaybackEvent("progress");
+            }
         }
 
         @Override
@@ -108,6 +117,30 @@ public final class NativeAudioPlayerPlugin extends Plugin {
 
         withController(call, mediaController -> {
             NativeTrack requestedTrack = NativeTrack.from(call, uri);
+            float playbackRate = clampRate(call.getDouble("playbackRate", 1.0));
+            mediaController.setVolume(clampVolume(call.getDouble("volume", 0.85)));
+
+            if (!SOURCE_LOCAL.equals(requestedTrack.source)) {
+                long startPositionMs = Math.max(
+                    0L,
+                    Math.round(valueOr(call.getDouble("initialPosition", 0.0), 0.0) * 1000.0)
+                );
+                mediaController.setRepeatMode(Player.REPEAT_MODE_OFF);
+                mediaController.setShuffleModeEnabled(false);
+                mediaController.setPlaybackSpeed(playbackRate);
+                mediaController.setMediaItems(
+                    Collections.singletonList(requestedTrack.toMediaItem()),
+                    0,
+                    startPositionMs
+                );
+                mediaController.prepare();
+
+                JSObject result = new JSObject();
+                result.put("duration", seconds(mediaController.getDuration()));
+                call.resolve(result);
+                return;
+            }
+
             ApeSourceRegistry.register(requestedTrack.uri, requestedTrack.mimeType, requestedTrack.title);
             takePersistableReadPermission(requestedTrack.uri);
 
@@ -120,10 +153,14 @@ public final class NativeAudioPlayerPlugin extends Plugin {
             }
 
             applyPlaybackMode(mediaController, call.getString("playbackMode", "sequence"));
-            mediaController.setVolume(clampVolume(call.getDouble("volume", 0.85)));
+            mediaController.setPlaybackSpeed(1.0f);
 
             MediaItem activeItem = mediaController.getCurrentMediaItem();
-            if (activeItem != null && activeItem.mediaId.equals(requestedTrack.songId)) {
+            if (
+                activeItem != null &&
+                SOURCE_LOCAL.equals(currentSource(mediaController)) &&
+                activeItem.mediaId.equals(requestedTrack.songId)
+            ) {
                 replaceQueuePreservingCurrent(mediaController, queue, currentIndex);
             } else {
                 mediaController.setMediaItems(queue, currentIndex, 0L);
@@ -155,7 +192,24 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     @PluginMethod
     public void pause(PluginCall call) {
         withController(call, mediaController -> {
+            if (!matchesRequestedSource(mediaController, call)) {
+                call.resolve();
+                return;
+            }
             mediaController.pause();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        withController(call, mediaController -> {
+            if (!matchesRequestedSource(mediaController, call)) {
+                call.resolve();
+                return;
+            }
+            mediaController.stop();
+            mediaController.clearMediaItems();
             call.resolve();
         });
     }
@@ -187,6 +241,10 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     @PluginMethod
     public void seek(PluginCall call) {
         withController(call, mediaController -> {
+            if (!matchesRequestedSource(mediaController, call)) {
+                call.resolve();
+                return;
+            }
             double position = call.getDouble("position", 0.0);
             mediaController.seekTo(Math.max(0L, Math.round(position * 1000.0)));
             call.resolve();
@@ -196,7 +254,59 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     @PluginMethod
     public void setVolume(PluginCall call) {
         withController(call, mediaController -> {
+            if (!matchesRequestedSource(mediaController, call)) {
+                call.resolve();
+                return;
+            }
             mediaController.setVolume(clampVolume(call.getDouble("volume", 0.85)));
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setPlaybackRate(PluginCall call) {
+        withController(call, mediaController -> {
+            if (!matchesRequestedSource(mediaController, call)) {
+                call.resolve();
+                return;
+            }
+            mediaController.setPlaybackSpeed(clampRate(call.getDouble("rate", 1.0)));
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void updateMetadata(PluginCall call) {
+        withController(call, mediaController -> {
+            if (!matchesRequestedSource(mediaController, call)) {
+                call.resolve();
+                return;
+            }
+            int currentIndex = mediaController.getCurrentMediaItemIndex();
+            MediaItem currentItem = mediaController.getCurrentMediaItem();
+            if (currentItem == null || currentIndex < 0 || currentIndex >= mediaController.getMediaItemCount()) {
+                call.resolve();
+                return;
+            }
+            MediaMetadata.Builder metadataBuilder = currentItem.mediaMetadata.buildUpon();
+            String title = call.getString("title");
+            if (title != null && !title.trim().isEmpty()) {
+                metadataBuilder.setTitle(title);
+            }
+            String artist = call.getString("artist");
+            if (artist != null) {
+                metadataBuilder.setArtist(artist);
+            }
+            String playlist = call.getString("playlist");
+            if (playlist != null && !playlist.trim().isEmpty()) {
+                metadataBuilder.setAlbumTitle(playlist);
+            }
+            String artworkUri = call.getString("artworkUri");
+            if (artworkUri != null && (artworkUri.startsWith("http://") || artworkUri.startsWith("https://"))) {
+                metadataBuilder.setArtworkUri(Uri.parse(artworkUri));
+            }
+            MediaItem updated = currentItem.buildUpon().setMediaMetadata(metadataBuilder.build()).build();
+            mediaController.replaceMediaItem(currentIndex, updated);
             call.resolve();
         });
     }
@@ -204,6 +314,10 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     @PluginMethod
     public void setQueue(PluginCall call) {
         withController(call, mediaController -> {
+            if (mediaController.getMediaItemCount() > 0 && !SOURCE_LOCAL.equals(currentSource(mediaController))) {
+                call.resolve();
+                return;
+            }
             List<MediaItem> queue = mediaItemsFrom(call.getArray("queue", null));
             int requestedIndex = valueOr(call.getInt("queueIndex", -1), -1);
             applyPlaybackMode(mediaController, call.getString("playbackMode", "sequence"));
@@ -378,10 +492,12 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         MediaMetadata metadata = mediaItem == null ? null : mediaItem.mediaMetadata;
         Bundle extras = metadata == null ? null : metadata.extras;
 
+        state.put("source", currentSource(mediaController));
         state.put("songId", mediaItem == null ? "" : mediaItem.mediaId);
         state.put("playlistId", extras == null ? "" : extras.getString(EXTRA_PLAYLIST_ID, ""));
         state.put("songIndex", extras == null ? -1 : extras.getInt(EXTRA_SONG_INDEX, -1));
         state.put("title", metadata == null || metadata.title == null ? "" : metadata.title.toString());
+        state.put("artist", metadata == null || metadata.artist == null ? "" : metadata.artist.toString());
         state.put(
             "playlist",
             metadata == null || metadata.albumTitle == null ? "" : metadata.albumTitle.toString()
@@ -389,6 +505,9 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         state.put("currentTime", mediaController == null ? 0.0 : seconds(mediaController.getCurrentPosition()));
         state.put("duration", mediaController == null ? 0.0 : seconds(mediaController.getDuration()));
         state.put("isPlaying", mediaController != null && mediaController.isPlaying());
+        state.put("playWhenReady", mediaController != null && mediaController.getPlayWhenReady());
+        state.put("playbackState", playbackStateName(mediaController));
+        state.put("playbackRate", mediaController == null ? 1.0 : mediaController.getPlaybackParameters().speed);
         state.put("ended", mediaController != null && mediaController.getPlaybackState() == Player.STATE_ENDED);
         return state;
     }
@@ -440,6 +559,48 @@ public final class NativeAudioPlayerPlugin extends Plugin {
         return Math.max(0, Math.min(requestedIndex, size - 1));
     }
 
+    private static String currentSource(MediaController mediaController) {
+        MediaItem mediaItem = mediaController == null ? null : mediaController.getCurrentMediaItem();
+        MediaMetadata metadata = mediaItem == null ? null : mediaItem.mediaMetadata;
+        Bundle extras = metadata == null ? null : metadata.extras;
+        if (extras == null) {
+            return SOURCE_LOCAL;
+        }
+        String value = extras.getString(EXTRA_SOURCE, SOURCE_LOCAL);
+        return value == null || value.trim().isEmpty() ? SOURCE_LOCAL : value;
+    }
+
+    private static boolean matchesRequestedSource(MediaController mediaController, PluginCall call) {
+        String requestedSource = call.getString("source", "");
+        if (requestedSource == null || requestedSource.trim().isEmpty()) {
+            return true;
+        }
+        if (mediaController.getMediaItemCount() == 0) {
+            return false;
+        }
+        return requestedSource.trim().equals(currentSource(mediaController));
+    }
+
+    private static String playbackStateName(MediaController mediaController) {
+        if (mediaController == null) {
+            return "idle";
+        }
+        switch (mediaController.getPlaybackState()) {
+            case Player.STATE_BUFFERING:
+                return "buffering";
+            case Player.STATE_READY:
+                return "ready";
+            case Player.STATE_ENDED:
+                return "ended";
+            default:
+                return "idle";
+        }
+    }
+
+    private static double valueOr(Double value, double fallback) {
+        return value == null || value.isNaN() || value.isInfinite() ? fallback : value;
+    }
+
     private static int valueOr(Integer value, int fallback) {
         return value == null ? fallback : value;
     }
@@ -447,6 +608,11 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     private static float clampVolume(Double value) {
         double safeValue = value == null ? 0.85 : value;
         return (float) Math.max(0.0, Math.min(1.0, safeValue));
+    }
+
+    private static float clampRate(Double value) {
+        double safeValue = value == null || value.isNaN() || value.isInfinite() ? 1.0 : value;
+        return (float) Math.max(0.5, Math.min(3.0, safeValue));
     }
 
     private static double seconds(long milliseconds) {
@@ -472,49 +638,79 @@ public final class NativeAudioPlayerPlugin extends Plugin {
     }
 
     private static final class NativeTrack {
+        final String source;
         final String songId;
         final String playlistId;
         final int songIndex;
         final String uri;
         final String title;
+        final String artist;
         final String playlist;
         final String mimeType;
+        final String artworkUri;
 
-        NativeTrack(String songId, String playlistId, int songIndex, String uri, String title, String playlist, String mimeType) {
+        NativeTrack(
+            String source,
+            String songId,
+            String playlistId,
+            int songIndex,
+            String uri,
+            String title,
+            String artist,
+            String playlist,
+            String mimeType,
+            String artworkUri
+        ) {
+            this.source = blankToFallback(source, SOURCE_LOCAL);
             this.songId = blankToFallback(songId, uri);
             this.playlistId = blankToFallback(playlistId, "");
             this.songIndex = songIndex;
             this.uri = uri;
             this.title = blankToFallback(title, "99 Personal Player");
+            this.artist = blankToFallback(artist, "");
             this.playlist = blankToFallback(playlist, "Local playlist");
             this.mimeType = blankToFallback(mimeType, "");
+            this.artworkUri = blankToFallback(artworkUri, "");
         }
 
         MediaItem toMediaItem() {
             Bundle extras = new Bundle();
+            extras.putString(EXTRA_SOURCE, source);
             extras.putString(EXTRA_PLAYLIST_ID, playlistId);
             extras.putInt(EXTRA_SONG_INDEX, songIndex);
-            MediaMetadata metadata = new MediaMetadata.Builder()
+            MediaMetadata.Builder metadataBuilder = new MediaMetadata.Builder()
                 .setTitle(title)
                 .setAlbumTitle(playlist)
-                .setExtras(extras)
-                .build();
-            return new MediaItem.Builder()
+                .setExtras(extras);
+            if (!artist.isEmpty()) {
+                metadataBuilder.setArtist(artist);
+            }
+            if (artworkUri.startsWith("http://") || artworkUri.startsWith("https://")) {
+                metadataBuilder.setArtworkUri(Uri.parse(artworkUri));
+            }
+            MediaItem.Builder itemBuilder = new MediaItem.Builder()
                 .setMediaId(songId)
                 .setUri(uri)
-                .setMediaMetadata(metadata)
-                .build();
+                .setMediaMetadata(metadataBuilder.build());
+            if ("application/x-mpegURL".equalsIgnoreCase(mimeType)
+                || "application/vnd.apple.mpegurl".equalsIgnoreCase(mimeType)) {
+                itemBuilder.setMimeType(mimeType);
+            }
+            return itemBuilder.build();
         }
 
         static NativeTrack from(PluginCall call, String uri) {
             return new NativeTrack(
+                call.getString("source", SOURCE_LOCAL),
                 call.getString("songId", uri),
                 call.getString("playlistId", ""),
                 valueOr(call.getInt("songIndex", -1), -1),
                 uri,
                 call.getString("title", "99 Personal Player"),
+                call.getString("artist", ""),
                 call.getString("playlist", "Local playlist"),
-                call.getString("mimeType", "")
+                call.getString("mimeType", ""),
+                call.getString("artworkUri", "")
             );
         }
 
@@ -524,13 +720,16 @@ public final class NativeAudioPlayerPlugin extends Plugin {
                 return null;
             }
             return new NativeTrack(
+                value.optString("source", SOURCE_LOCAL),
                 value.optString("songId", uri),
                 value.optString("playlistId", ""),
                 value.optInt("songIndex", -1),
                 uri,
                 value.optString("title", "99 Personal Player"),
+                value.optString("artist", ""),
                 value.optString("playlist", "Local playlist"),
-                value.optString("mimeType", "")
+                value.optString("mimeType", ""),
+                value.optString("artworkUri", "")
             );
         }
 

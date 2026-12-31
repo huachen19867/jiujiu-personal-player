@@ -6,6 +6,7 @@ import androidx.media3.common.C;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.TransferListener;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegKitConfig;
@@ -24,7 +25,12 @@ public final class ApeDecodingDataSource implements DataSource {
 
     public ApeDecodingDataSource(Context context) {
         this.context = context.getApplicationContext();
-        this.upstream = new DefaultDataSource.Factory(this.context).createDataSource();
+        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
+            .setUserAgent("JiujiuPersonalPlayer/1.1.1 (Android; Media3)");
+        this.upstream = new DefaultDataSource.Factory(this.context, httpFactory).createDataSource();
     }
 
     @Override
@@ -81,6 +87,10 @@ public final class ApeDecodingDataSource implements DataSource {
     }
 
     private String resolveMimeType(Uri uri) {
+        String scheme = uri.getScheme();
+        if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+            return "";
+        }
         try {
             return context.getContentResolver().getType(uri);
         } catch (RuntimeException ignored) {

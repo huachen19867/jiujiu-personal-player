@@ -304,4 +304,85 @@ describe('花音电台', () => {
     expect(result.current.active).toBe(false);
     expect(latest().pause).toHaveBeenCalledTimes(1);
   });
+
+  it('routes radio playback through Android NativeAudioPlayer and survives pagehide', async () => {
+    const listeners = new Map<string, (event?: Record<string, unknown>) => void>();
+    const nativePlayer = {
+      load: vi.fn(async () => ({ duration: 0 })),
+      play: vi.fn(async () => {}),
+      pause: vi.fn(async () => {}),
+      stop: vi.fn(async () => {}),
+      seek: vi.fn(async () => {}),
+      setVolume: vi.fn(async () => {}),
+      updateMetadata: vi.fn(async () => {}),
+      getState: vi.fn(async () => ({ source: 'local', currentTime: 0, duration: 0, isPlaying: false, ended: false })),
+      addListener: vi.fn((event: string, listener: (payload?: Record<string, unknown>) => void) => {
+        listeners.set(event, listener);
+        return { remove: vi.fn() };
+      }),
+    };
+    const originalCapacitor = (globalThis as { Capacitor?: unknown }).Capacitor;
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { Plugins: { NativeAudioPlayer: nativePlayer } },
+    });
+
+    try {
+      const { result } = renderHook(() => useRadio(vi.fn()));
+      const hlsStation = result.current.stations.find((station) => station.hls)!;
+      act(() => result.current.play(hlsStation));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(FakeStream.created).toHaveLength(0);
+      expect(nativePlayer.load).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'radio',
+          uri: hlsStation.url,
+          songId: 'radio:' + hlsStation.id,
+          mimeType: 'application/x-mpegURL',
+        }),
+      );
+      expect(nativePlayer.play).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        listeners.get('play')?.({
+          source: 'radio',
+          songId: 'radio:' + hlsStation.id,
+          isPlaying: true,
+          playWhenReady: true,
+          playbackState: 'ready',
+        });
+      });
+      expect(result.current.status).toBe('直播中');
+
+      // Buffering mid-stream should show 缓冲中 without stopping playback.
+      act(() => {
+        listeners.get('progress')?.({
+          source: 'radio',
+          songId: 'radio:' + hlsStation.id,
+          isPlaying: false,
+          playWhenReady: true,
+          playbackState: 'buffering',
+        });
+      });
+      expect(result.current.active).toBe(true);
+      expect(result.current.status).toBe('缓冲中');
+
+      // pagehide must not kill native foreground playback on Android.
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      expect(result.current.active).toBe(true);
+      expect(nativePlayer.stop).not.toHaveBeenCalled();
+
+      act(() => result.current.stop());
+      expect(nativePlayer.stop).toHaveBeenCalledWith({ source: 'radio' });
+    } finally {
+      Object.defineProperty(globalThis, 'Capacitor', {
+        configurable: true,
+        value: originalCapacitor,
+      });
+    }
+  });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getNativeAudioPlayer } from '../lib/nativeBridge';
 import catalogue from './stations.json';
 import { openStream, type LiveStream } from './stream';
 import type { RadioCategory, RadioEntry, RadioGroup, RadioMode, RadioPlayer, RadioQueue, RadioTab, Station } from './types';
@@ -355,8 +356,14 @@ function createRadio(beforePlay: () => void) {
   }
 
   function release() {
-    stream?.close();
-    stream = undefined;
+    if (stream) {
+      stream.close();
+      stream = undefined;
+    } else if (state.active) {
+      const native = getNativeAudioPlayer();
+      if (native?.stop) void native.stop({ source: 'radio' });
+      else if (native?.pause) void native.pause({ source: 'radio' });
+    }
     started = undefined;
   }
 
@@ -424,6 +431,20 @@ function createRadio(beforePlay: () => void) {
     }
   }
 
+  function hydrateNative(stationId: string, isPlaying: boolean, title = '') {
+    const station = byId(stationId);
+    if (!station || !isPlaying) return;
+    if (started === undefined) started = Date.now();
+    update({
+      current: station,
+      active: true,
+      status: '直播中',
+      title,
+      notice: '',
+      remainingSeconds: timed(state.mode) ? state.rotationSeconds : null,
+    });
+  }
+
   return {
     snapshot: () => state,
     subscribe(listener: () => void) {
@@ -434,6 +455,7 @@ function createRadio(beforePlay: () => void) {
     },
     tick,
     release,
+    hydrateNative,
     stop: state.stop,
   };
 }
@@ -448,6 +470,22 @@ export function useRadio(onBeforePlay: () => void): RadioPlayer {
   const countingDown = state.remainingSeconds !== null;
   const needsClock = state.timerMinutes > 0 || countingDown || (state.active && state.mode === 'day');
   useEffect(() => {
+    const native = getNativeAudioPlayer();
+    if (!native) return;
+    let canceled = false;
+    void native
+      .getState()
+      .then((nativeState) => {
+        if (canceled || nativeState.source !== 'radio' || !nativeState.isPlaying) return;
+        const id = nativeState.songId?.startsWith('radio:') ? nativeState.songId.slice('radio:'.length) : '';
+        if (id) radio.hydrateNative(id, true, nativeState.artist || '');
+      })
+      .catch(() => {});
+    return () => {
+      canceled = true;
+    };
+  }, [radio]);
+  useEffect(() => {
     if (!needsClock) return;
     const clock = window.setInterval(radio.tick, 1000);
     document.addEventListener('visibilitychange', radio.tick);
@@ -457,6 +495,7 @@ export function useRadio(onBeforePlay: () => void): RadioPlayer {
     };
   }, [radio, needsClock, countingDown, state.rotationSeconds, state.mode]);
   useEffect(() => {
+    if (getNativeAudioPlayer()) return;
     window.addEventListener('pagehide', radio.stop);
     return () => {
       window.removeEventListener('pagehide', radio.stop);
